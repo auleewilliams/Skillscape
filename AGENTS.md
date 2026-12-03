@@ -5,10 +5,12 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-This repository currently contains specifications, Spec Kit tooling, and an empty
-`Skillscape.sln`. There are no application or test projects, shared build/package
-properties, migrations, or CI workflows yet. Check the actual tree at the start of
-each task; planned files and unchecked tasks are not implemented features.
+This repository contains specifications, Spec Kit tooling, and the Phase 1 scaffold
+(tasks T001–T007): `Skillscape.sln` with the Core, Data, and Web projects, their
+three test projects, `Directory.Packages.props`, and `Directory.Build.props`. There
+are no domain entities, persistence, migrations, or CI workflows yet. Check the
+actual tree at the start of each task; planned files and unchecked tasks are not
+implemented features.
 
 The planned stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
 EF Core 10 with SQLite, and xUnit / bUnit / Moq. Do not introduce a separate SPA,
