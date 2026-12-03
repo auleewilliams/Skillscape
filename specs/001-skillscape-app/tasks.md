@@ -19,13 +19,13 @@
 
 **Purpose**: Scaffold solution, configure shared build infrastructure and NuGet packages.
 
-- [ ] T001 Create .NET 10 solution file: `dotnet new sln -n Skillscape` at repo root
-- [ ] T002 Create source projects: `dotnet new classlib -n Skillscape.Core -o src/Skillscape.Core`, `dotnet new classlib -n Skillscape.Data -o src/Skillscape.Data`, `dotnet new blazorserver -n Skillscape.Web -o src/Skillscape.Web` and add all three to Skillscape.sln
-- [ ] T003 Create test projects: `dotnet new xunit -n Skillscape.Core.Tests -o tests/Skillscape.Core.Tests`, `dotnet new xunit -n Skillscape.Data.Tests -o tests/Skillscape.Data.Tests`, `dotnet new xunit -n Skillscape.Web.Tests -o tests/Skillscape.Web.Tests` and add all three to Skillscape.sln
-- [ ] T004 Add project references: Core.Tests → Core; Data → Core; Data.Tests → Data + Core; Web → Core + Data; Web.Tests → Web + Core + Data
-- [ ] T005 Create `Directory.Packages.props` at solution root with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and declare versions for: `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector`
-- [ ] T006 [P] Create `Directory.Build.props` at solution root: enable `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<LangVersion>latest</LangVersion>`
-- [ ] T007 [P] Remove boilerplate from all generated projects (delete placeholder classes, sample pages, WeatherForecast, Counter components); confirm `dotnet build` passes clean
+- [x] T001 .NET 10 solution file `Skillscape.sln` at repo root (already present; preserved rather than recreated with `dotnet new sln`, which now defaults to `.slnx`)
+- [x] T002 Create source projects: `dotnet new classlib -n Skillscape.Core -o src/Skillscape.Core`, `dotnet new classlib -n Skillscape.Data -o src/Skillscape.Data`, `dotnet new blazor -n Skillscape.Web -o src/Skillscape.Web --interactivity Server --empty` (the .NET 10 SDK has no `blazorserver` template; the Blazor Web App with Server interactivity replaces it) and add all three to Skillscape.sln under an `src` solution folder
+- [x] T003 Create test projects: `dotnet new xunit -n Skillscape.Core.Tests -o tests/Skillscape.Core.Tests`, `dotnet new xunit -n Skillscape.Data.Tests -o tests/Skillscape.Data.Tests`, `dotnet new xunit -n Skillscape.Web.Tests -o tests/Skillscape.Web.Tests` and add all three to Skillscape.sln under a `tests` solution folder
+- [x] T004 Add project references: Core.Tests → Core; Data → Core; Data.Tests → Data + Core; Web → Core + Data; Web.Tests → Web + Core + Data
+- [x] T005 Create `Directory.Packages.props` at solution root with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and declare versions for: `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector` (plus `Microsoft.NET.Test.Sdk`, required by the test projects)
+- [x] T006 [P] Create `Directory.Build.props` at solution root: enable `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<LangVersion>latest</LangVersion>`
+- [x] T007 [P] Remove boilerplate from all generated projects (delete `Class1.cs` and `UnitTest1.cs` placeholders; `--empty` omits the Counter/Weather sample pages; the remaining `Home.razor` at `/` is a minimal placeholder until T028); confirm `dotnet build` passes clean
 
 **Checkpoint**: `dotnet build` and `dotnet test` both pass with no errors
 

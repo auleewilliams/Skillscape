@@ -33,28 +33,34 @@ dotnet --info
 dotnet sln Skillscape.sln list
 ```
 
-The solution currently has no projects. There is no established application build,
-test, lint, or CI pipeline. Do not scaffold the app simply to verify a documentation
-change. Check installed templates with `dotnet new list` when doing setup rather
-than blindly copying the template command from task T002. Preserve the existing
-solution instead of recreating it just because T001 remains unchecked.
+Phase 1 setup (T001–T007) is complete: the solution contains the Core, Data, and
+Web projects and their three test projects. There is no CI pipeline or configured
+linter yet. The current tests only guard layer dependencies and render the
+scaffolded `Home` and `NotFound` pages; they do not verify application features.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,
-then refactor and rerun checks. Use the planned Core/Data/Web test split in the
-plan and tasks; the quickstart's single test-project tree is inconsistent with it.
+then refactor and rerun checks. Put tests in the Core/Data/Web test project that
+matches the code under test.
 
-## Commands after scaffolding
+## Build and test commands
 
-These are intended commands, not a claim that the required projects, tools, or
-configuration exist yet. Confirm paths and SDK/tool versions after setup.
+These require the .NET 10 SDK and were verified on the Phase 1 scaffold:
 
 ```sh
 dotnet restore Skillscape.sln
 dotnet build Skillscape.sln --no-restore
 dotnet test Skillscape.sln --no-build
-dotnet run --project src/Skillscape.Web
+dotnet test Skillscape.sln --no-build --list-tests   # inspect test discovery
+dotnet format Skillscape.sln --verify-no-changes --no-restore
 ```
+
+`dotnet run --project src/Skillscape.Web` starts the scaffold locally. Do not expose
+it beyond localhost while the authentication conflict below is unresolved.
+
+Package versions live only in `Directory.Packages.props`; add a `PackageReference`
+without a `Version` attribute. Shared settings, including `TreatWarningsAsErrors`,
+live in `Directory.Build.props`.
 
 Once EF tooling, the Data project, startup configuration, and migrations exist,
 apply migrations only to the intended local development database:
@@ -94,7 +100,7 @@ quietly encode a new requirement in application code. Independent work can proce
 | Authentication and personal data | The constitution requires authentication/authorization and encryption of sensitive data. The spec and research intentionally omit authentication; the plan labels this a note. | Obtain a project decision and use the constitution's amendment process if changing policy. The plan's note is not an exemption. Do not deploy or expose the unauthenticated design in the meantime. |
 | Core persistence dependencies | The plan keeps Core independent and Data dependent on Core, but T023 injects Data's `AppDbContext` into a service in Core; research recommends direct injection. | Reconcile service placement and persistence interfaces without creating a Core/Data dependency cycle. Document the chosen design before coding it. |
 | Member IDs | The data model and tasks use `Guid`; the route contract describes integer IDs. | Align the contract and implementation plan before implementing routes. Do not mix identifier types. |
-| Setup instructions | The solution already exists; T001 recreates it. T002 names a template that must be checked against the installed SDK. The quickstart shows one test project; the plan/tasks show three. | Verify actual SDK templates and paths during scaffolding, then update the affected instructions. |
+| Web page paths | The .NET 10 `blazor` template puts routable pages under `src/Skillscape.Web/Components/Pages/` and ships a placeholder `Home.razor` at `/`. The plan and tasks (T028, T043, T044, T050) put pages under `src/Skillscape.Web/Pages/`, and T028 also maps `/`. | Choose one page folder before T028 and update the plan and tasks. Remove or replace `Home.razor` in T028 so two components do not claim `/`. |
 | Archive metadata and restoration | Research mentions `ArchivedAt` and restoration; the data model has no `ArchivedAt` and explicitly defines no restore workflow. | Do not add restoration or fields from research alone; reconcile scope with the spec and model. |
 | EF lifetime | Research assumes a circuit-scoped `DbContext` provides safe per-user access. | Verify current Blazor/EF guidance and define context ownership and concurrent-operation handling before implementing data access. |
 

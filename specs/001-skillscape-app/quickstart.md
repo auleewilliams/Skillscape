@@ -30,9 +30,11 @@ skillscape/
 ├── src/
 │   ├── Skillscape.Core/     # Domain models and business logic
 │   ├── Skillscape.Data/     # EF Core DbContext, migrations, repositories
-│   └── Skillscape.Web/      # Blazor Server app (entry point)
+│   └── Skillscape.Web/      # Blazor Web App, Server interactivity (entry point)
 ├── tests/
-│   └── Skillscape.Tests/    # xUnit test project
+│   ├── Skillscape.Core.Tests/  # xUnit unit tests for Core
+│   ├── Skillscape.Data.Tests/  # xUnit SQLite integration tests for Data
+│   └── Skillscape.Web.Tests/   # xUnit + bUnit component tests for Web
 ├── Directory.Packages.props # Central Package Management — all NuGet versions here
 ├── Directory.Build.props    # Shared MSBuild properties
 └── Skillscape.sln
