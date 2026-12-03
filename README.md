@@ -25,7 +25,8 @@ during implementation; consult the agent workflow before using them.
 
 ## Repository layout
 
-Only these paths exist today; `src/` and `tests/` are planned but not yet created.
+The main paths currently in the repository. The planned `src/` and `tests/`
+directories do not exist yet.
 
 | Path | Contents |
 | --- | --- |
