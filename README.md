@@ -22,3 +22,18 @@ and application/test projects have not been scaffolded. The planned stack is
 The existing [quickstart](specs/001-skillscape-app/quickstart.md) describes the
 intended scaffolded application. Its commands and paths still need validation
 during implementation; consult the agent workflow before using them.
+
+## Repository layout
+
+Only these paths exist today; `src/` and `tests/` are planned but not yet created.
+
+| Path | Contents |
+| --- | --- |
+| `Skillscape.sln` | Empty .NET solution, with no projects yet. |
+| [`specs/001-skillscape-app/`](specs/001-skillscape-app/) | Feature spec, plan, research, data model, tasks, quickstart, UI route contract (`contracts/`), and requirements checklist (`checklists/`). |
+| [`docs/`](docs/) | Agent workflow guide and the agent handoff template (`templates/`). |
+| [`.specify/`](.specify/) | Spec Kit configuration: constitution (`memory/`), document templates (`templates/`), PowerShell scripts (`scripts/powershell/`), and agent integration manifests and context-update scripts (`integrations/`). |
+| [`.claude/skills/`](.claude/skills/) | Spec Kit skills for Claude Code (`speckit-*`). |
+| [`.github/`](.github/) | GitHub Copilot instructions and the pull request template. |
+| `AGENTS.md`, `CLAUDE.md` | Shared and Claude Code–specific agent instructions. |
+| [`LICENSE`](LICENSE) | Project license. |
