@@ -220,6 +220,23 @@ public sealed class AddMemberTests : ProfileFormTestContext
         AssertNoSave();
     }
 
+    /// <summary>Two queued clicks from the same form must not create two members while navigation is pending.</summary>
+    [Fact]
+    public async Task Repeated_save_before_navigation_creates_only_one_member()
+    {
+        var page = Render<AddMember>();
+        await EnterAsync(page, "Name", "Casey");
+        await EnterAsync(page, "Skill name", "SQL");
+        var save = page.FindComponents<MudButton>()
+            .Single(button => button.FindAll("button").Any(element => element.TextContent.Trim() == "Save")).Instance.OnClick;
+        await page.InvokeAsync(() => save.InvokeAsync(new()));
+        await page.InvokeAsync(() => save.InvokeAsync(new()));
+
+        Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.NotNull(Saved);
+        Assert.EndsWith($"/member/{Saved.Id}", Navigation.Uri);
+    }
+
     /// <summary>Keep form values on a recoverable error without exposing the exception.</summary>
     [Fact]
     public async Task Failed_save_preserves_details_for_retry()
@@ -235,5 +252,12 @@ public sealed class AddMemberTests : ProfileFormTestContext
         Assert.DoesNotContain("private database details", page.Markup);
         Assert.Equal("Example", page.Find("input[aria-label='Name']").GetAttribute("value"));
         Assert.Equal("Rust", page.FindComponent<SkillAutocomplete>().Find("input").GetAttribute("value"));
+
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProfileChange change, CancellationToken _) => Saved = change.Apply(null, new Dictionary<string, Skill>()));
+        await ClickAsync(page, "Save");
+        Assert.NotNull(Saved);
+        Assert.Equal("Rust", Assert.Single(Saved.Skills).Skill.DisplayName);
+        Assert.EndsWith($"/member/{Saved.Id}", Navigation.Uri);
     }
 }

@@ -179,17 +179,13 @@
         }
 
         _saving = true;
+        TeamMember? saved = null;
         try
         {
             var skills = _rows.Select(row => row.ToInput()).ToArray();
-            var saved = Member is null
+            saved = Member is null
                 ? await Members.AddMemberAsync(_name, _role, _department, skills, _lifetime.Token)
                 : await Members.UpdateMemberAsync(Member.Id, Member.UpdatedAt, _name, _role, _department, skills, _lifetime.Token);
-            Updates.NotifySaved(saved.Id);
-            if (!_lifetime.IsCancellationRequested)
-            {
-                Navigation.NavigateTo($"/member/{saved.Id}");
-            }
         }
         catch (Exception) when (_lifetime.IsCancellationRequested) { }
         catch (DuplicateSkillException)
@@ -210,9 +206,18 @@
         {
             _saveError = "We couldn’t save this profile. Your changes are still here. Please try again.";
         }
-        finally
+
+        // A second click may already be queued while the browser is navigating away.
+        if (saved is null)
         {
             _saving = false;
+            return;
+        }
+
+        Updates.NotifySaved(saved.Id);
+        if (!_lifetime.IsCancellationRequested)
+        {
+            Navigation.NavigateTo($"/member/{saved.Id}");
         }
     }
 
