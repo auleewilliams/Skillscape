@@ -50,4 +50,6 @@ public sealed class Skill
     public static string NormalizeName(string name) => ProfileText.Required(name).ToLowerInvariant();
 
     internal void AddAssignment(TeamMemberSkill assignment) => _teamMembers.Add(assignment);
+
+    internal void RemoveAssignment(TeamMemberSkill assignment) => _teamMembers.Remove(assignment);
 }

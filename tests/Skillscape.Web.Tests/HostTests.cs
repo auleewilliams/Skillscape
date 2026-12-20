@@ -85,6 +85,9 @@ public sealed class HostTests : IDisposable
         Assert.Same(service, first.ServiceProvider.GetRequiredService<TeamMemberService>());
         Assert.NotSame(service, second.ServiceProvider.GetRequiredService<TeamMemberService>());
         Assert.Empty(await service.GetActiveMembersAsync());
+        var skills = first.ServiceProvider.GetRequiredService<SkillService>();
+        Assert.Same(skills, first.ServiceProvider.GetRequiredService<SkillService>());
+        Assert.NotSame(skills, second.ServiceProvider.GetRequiredService<SkillService>());
     }
 
     /// <summary>The host prerenders the root route and enables interactive server rendering.</summary>

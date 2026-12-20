@@ -1,0 +1,194 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Skillscape.Core.Entities;
+using Skillscape.Core.Enums;
+using Skillscape.Core.Models;
+using Skillscape.Core.Services;
+using Skillscape.Data.Context;
+using Skillscape.Data.Repositories;
+
+namespace Skillscape.Data.Tests.Services;
+
+/// <summary>Real transactions and fresh contexts against a migrated database per test.</summary>
+public sealed class SkillServiceIntegrationTests : IAsyncLifetime
+{
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("skillscape-profiles-");
+    private readonly IDbContextFactory<AppDbContext> _factory;
+    private readonly TeamMemberService _members;
+    private readonly SkillService _skills;
+    private static readonly SkillInput Sql = new("SQL", SkillCategory.Technical, Proficiency.Beginner);
+
+    /// <summary>Give each operation an independent connection to this test's file.</summary>
+    public SkillServiceIntegrationTests()
+    {
+        var connection = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_directory.FullName, "members.db"),
+            Pooling = false
+        };
+        _factory = new ContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+        _members = new TeamMemberService(new TeamDirectoryReader(_factory), new MemberProfileStore(_factory));
+        _skills = new SkillService(new SkillCatalog(_factory));
+    }
+
+    /// <summary>Use the application's migrations, including its unique key and foreign keys.</summary>
+    public async Task InitializeAsync()
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        await db.Database.MigrateAsync();
+    }
+
+    /// <summary>Only discard the synthetic database created for this test.</summary>
+    public Task DisposeAsync()
+    {
+        _directory.Delete(recursive: true);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Case, extra whitespace, category and different members cannot create duplicate catalog entries.</summary>
+    [Fact]
+    public async Task Normalization_reuses_the_first_catalog_entry_across_profiles_and_operations()
+    {
+        var first = await _skills.FindOrCreateAsync(" Équipe ", SkillCategory.DomainKnowledge, "Example ERP");
+        var other = await _skills.FindOrCreateAsync("éQUIPE", SkillCategory.Technical);
+        var member = await _members.AddMemberAsync(" Casey ", " Analyst ", skills: [Sql with { DisplayName = "  ÉQUIPE " }]);
+        var second = await _members.AddMemberAsync("Casey");
+        await _members.AddSkillAsync(second.Id, Sql with { DisplayName = "équipe", Proficiency = Proficiency.Expert });
+        await Assert.ThrowsAsync<DuplicateSkillException>(() => _members.AddSkillAsync(second.Id, Sql with { DisplayName = "  Équipe " }));
+
+        Assert.Equal(first.Id, other.Id);
+        Assert.Equal(first.Id, Assert.Single(member.Skills).SkillId);
+        await using var db = await _factory.CreateDbContextAsync();
+        var shared = await db.Skills.SingleAsync();
+        Assert.Equal(("équipe", "Équipe", "Example ERP"), (shared.Name, shared.DisplayName, shared.BusinessApplication));
+        Assert.Equal(2, await db.TeamMemberSkills.CountAsync());
+        var result = await _members.BrowseAsync(skillName: "Équipe");
+        Assert.Equal([second.Id, member.Id], result.Members.Select(m => m.Id));
+        Assert.All(result.Members, m => Assert.Equal(SkillCategory.DomainKnowledge, Assert.Single(m.Skills).Category));
+    }
+
+    /// <summary>Use the normalized prefix literally and suggest only skills in active use.</summary>
+    [Fact]
+    public async Task Autocomplete_omits_archived_unassigned_and_already_selected_skills()
+    {
+        await _members.AddMemberAsync("Active", skills: [
+            Sql, Sql with { DisplayName = "SQL Server" }, Sql with { DisplayName = "SQLite" },
+            Sql with { DisplayName = "PostgreSQL" }, Sql with { DisplayName = "S%_test" }
+        ]);
+        await _skills.FindOrCreateAsync("SQL unused", SkillCategory.Technical);
+        await using var db = await _factory.CreateDbContextAsync();
+        var former = new TeamMember("Former");
+        former.AssignSkill(new Skill("SQL hidden", SkillCategory.Technical), Proficiency.Expert);
+        former.Archive();
+        db.TeamMembers.Add(former);
+        await db.SaveChangesAsync();
+
+        var matches = await _skills.GetAutocompleteSuggestionsAsync(" SqL ", [" sqlite "]);
+
+        Assert.Equal(["SQL", "SQL Server"], matches.Select(skill => skill.DisplayName));
+        Assert.Equal("S%_test", Assert.Single(await _skills.GetAutocompleteSuggestionsAsync("s%_")).DisplayName);
+        Assert.Empty(await _skills.GetAutocompleteSuggestionsAsync("_"));
+    }
+
+    /// <summary>Editing details and assignments updates the directory without affecting anyone else's skills.</summary>
+    [Fact]
+    public async Task Saving_a_profile_preserves_unchanged_links_and_allows_removing_the_last_skill()
+    {
+        var first = await _members.AddMemberAsync("Alex", skills: [Sql, Sql with { DisplayName = "Git" }]);
+        var second = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        var loaded = await _members.GetMemberForEditAsync(first.Id);
+        Assert.NotNull(loaded);
+        var sql = loaded.Skills.Single(s => s.Skill.Name == "sql");
+        var changed = await _members.UpdateMemberAsync(first.Id, loaded.UpdatedAt, " Alex Example ", " Dev ", " Apps ", [
+            Sql with { DisplayName = "sql", Proficiency = Proficiency.Expert },
+            new SkillInput("Orders", SkillCategory.DomainKnowledge, Proficiency.Intermediate, " Sample ERP ")
+        ]);
+
+        var saved = await _members.GetMemberForEditAsync(first.Id);
+        Assert.NotNull(saved);
+        Assert.Equal(changed.UpdatedAt, saved.UpdatedAt);
+        Assert.True(saved.UpdatedAt > loaded.UpdatedAt);
+        Assert.Equal(loaded.CreatedAt, saved.CreatedAt);
+        Assert.Equal(("Alex Example", "Dev", "Apps"), (saved.Name, saved.Role, saved.Department));
+        Assert.Equal(2, saved.Skills.Count);
+        var current = saved.Skills.Single(link => link.SkillId == sql.SkillId);
+        Assert.True(current.LastUpdatedAt > sql.LastUpdatedAt);
+        Assert.Equal(Proficiency.Expert, current.Proficiency);
+        var orders = saved.Skills.Single(link => link.Skill.Name == "orders");
+        Assert.Equal("Sample ERP", orders.Skill.BusinessApplication);
+
+        await _members.UpdateSkillProficiencyAsync(first.Id, sql.SkillId, Proficiency.Intermediate);
+        var directory = await _members.BrowseAsync(skillName: "SQL");
+        Assert.Equal([first.Id, second.Id], directory.Members.Select(m => m.Id));
+        Assert.Equal(Proficiency.Intermediate, directory.Members[0].Skills[0].Proficiency);
+        Assert.Equal(Proficiency.Beginner, directory.Members[1].Skills[0].Proficiency);
+        Assert.DoesNotContain("Git", directory.SkillNames);
+        await _members.RemoveSkillAsync(first.Id, sql.SkillId);
+        await _members.RemoveSkillAsync(first.Id, orders.SkillId);
+        Assert.Empty(Assert.Single((await _members.BrowseAsync(memberId: first.Id)).Members).Skills);
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Equal(3, await db.Skills.CountAsync());
+        Assert.Equal(second.Id, (await db.TeamMemberSkills.SingleAsync()).TeamMemberId);
+    }
+
+    /// <summary>Two writers can share a new name, but a stale editor cannot erase another writer's work.</summary>
+    [Fact]
+    public async Task Concurrent_writes_deduplicate_skills_and_stale_saves_cannot_overwrite_a_newer_profile()
+    {
+        var registrations = await Task.WhenAll(
+            Task.Run(() => _members.AddMemberAsync("First", skills: [Sql])),
+            Task.Run(() => _members.AddMemberAsync("Other", skills: [Sql with { DisplayName = " sql " }])));
+        var first = registrations[0];
+        var skill = Assert.Single(first.Skills);
+        Assert.Equal(skill.SkillId, Assert.Single(registrations[1].Skills).SkillId);
+
+        await _members.UpdateSkillProficiencyAsync(first.Id, skill.SkillId, Proficiency.Expert);
+        await Assert.ThrowsAsync<ProfileConflictException>(() => _members.UpdateMemberAsync(first.Id,
+            first.UpdatedAt, "Stale", null, null, [Sql with { DisplayName = "Unsaved" }]));
+
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Single(await db.Skills.ToListAsync());
+        Assert.Equal("First", (await db.TeamMembers.SingleAsync(m => m.Id == first.Id)).Name);
+        Assert.Equal(Proficiency.Expert, (await db.TeamMemberSkills.SingleAsync(s => s.TeamMemberId == first.Id)).Proficiency);
+    }
+
+    /// <summary>Even a valid old form must not modify assignments once an archive has committed.</summary>
+    [Fact]
+    public async Task Archived_members_are_unavailable_and_keep_their_skills()
+    {
+        var first = await _members.AddMemberAsync("Former", skills: [Sql]);
+        await using var db = await _factory.CreateDbContextAsync();
+        (await db.TeamMembers.SingleAsync()).Archive();
+        await db.SaveChangesAsync();
+
+        Assert.Null(await _members.GetMemberForEditAsync(first.Id));
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.UpdateMemberAsync(first.Id, first.UpdatedAt, "Changed", null, null, []));
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.RemoveSkillAsync(first.Id, Assert.Single(first.Skills).SkillId));
+        Assert.Empty(await _members.GetActiveMembersAsync());
+        Assert.Equal("Former", (await db.TeamMembers.IgnoreQueryFilters().AsNoTracking().SingleAsync()).Name);
+        Assert.Equal(first.Id, (await db.TeamMemberSkills.IgnoreQueryFilters().SingleAsync()).TeamMemberId);
+    }
+
+    /// <summary>A database failure on a later assignment rolls back the whole form, including new catalog entries.</summary>
+    [Fact]
+    public async Task Failed_assignment_rolls_back_the_member_and_catalog_changes()
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_assignment BEFORE INSERT ON TeamMemberSkill
+            WHEN NEW.Proficiency = 3 BEGIN SELECT RAISE(ABORT, 'test failure'); END;
+            """);
+        await Assert.ThrowsAsync<DbUpdateException>(() => _members.AddMemberAsync("Test", skills: [
+            Sql, Sql with { DisplayName = "Git", Proficiency = Proficiency.Expert }
+        ]));
+
+        Assert.Empty(await db.TeamMembers.ToListAsync());
+        Assert.Empty(await db.TeamMemberSkills.ToListAsync());
+        Assert.Empty(await db.Skills.ToListAsync());
+    }
+
+    private sealed class ContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext CreateDbContext() => new(options);
+    }
+}

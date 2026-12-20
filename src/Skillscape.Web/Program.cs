@@ -12,7 +12,10 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddScoped<ITeamDirectoryReader, TeamDirectoryReader>();
+builder.Services.AddScoped<IMemberProfileStore, MemberProfileStore>();
+builder.Services.AddScoped<ISkillCatalog, SkillCatalog>();
 builder.Services.AddScoped<TeamMemberService>();
+builder.Services.AddScoped<SkillService>();
 builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
 {
     var setting = services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection");

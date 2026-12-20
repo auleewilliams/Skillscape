@@ -141,7 +141,7 @@ public sealed class TeamMemberServiceTests
     [Fact]
     public async Task Invalid_search_criteria_are_rejected_before_reading()
     {
-        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict));
+        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict), Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.FilterByCategoryAsync((SkillCategory)3));
         await Assert.ThrowsAsync<ArgumentException>(() => service.SearchByNameAsync(new string('x', 201)));
         await Assert.ThrowsAsync<ArgumentException>(() => service.BrowseAsync(skillName: new string('x', 201)));
@@ -182,8 +182,139 @@ public sealed class TeamMemberServiceTests
         using var cancellation = new CancellationTokenSource();
         var reader = new Mock<ITeamDirectoryReader>(MockBehavior.Strict);
         reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token)).ReturnsAsync(new DirectoryResult([], [], 0, 0, 1));
-        await new TeamMemberService(reader.Object).BrowseAsync(cancellationToken: cancellation.Token);
+        await new TeamMemberService(reader.Object, Mock.Of<IMemberProfileStore>(MockBehavior.Strict)).BrowseAsync(cancellationToken: cancellation.Token);
         reader.Verify(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token), Times.Once);
+    }
+
+    /// <summary>Registration validates identifying details while allowing different people to share a name.</summary>
+    [Fact]
+    public async Task AddMemberAsync_trims_details_creates_active_members_and_allows_repeated_names()
+    {
+        var service = ForProfile(null);
+        var first = await service.AddMemberAsync("  Casey Example  ", " Engineer ", "  ");
+        var second = await service.AddMemberAsync("Casey Example", department: " Sales ");
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.False(first.IsArchived);
+        Assert.Equal("Casey Example", first.Name);
+        Assert.Equal("Engineer", first.Role);
+        Assert.Null(first.Department);
+        Assert.Equal("Sales", second.Department);
+        Assert.Empty(first.Skills);
+    }
+
+    /// <summary>Check all rows before attempting to write even the first one.</summary>
+    [Fact]
+    public async Task Invalid_profile_details_and_skill_rows_never_reach_the_store()
+    {
+        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(), Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
+        var sql = new SkillInput("SQL", SkillCategory.Technical, Proficiency.Expert);
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddMemberAsync(" \t "));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddMemberAsync("Casey", department: new string('d', 201)));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddMemberAsync("Casey", skills: [sql, sql with { DisplayName = " " }]));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.AddMemberAsync("Casey", skills: [sql with { BusinessApplication = "ERP" }]));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.AddSkillAsync(Guid.NewGuid(), sql with { Proficiency = 0 }));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.UpdateSkillProficiencyAsync(Guid.NewGuid(), Guid.NewGuid(), 0));
+        await Assert.ThrowsAsync<DuplicateSkillException>(() => service.AddMemberAsync("Casey", skills: [sql, sql with { DisplayName = " sQl " }]));
+    }
+
+    /// <summary>Reuse a catalog entry and report a duplicate without overwriting its original level.</summary>
+    [Fact]
+    public async Task AddSkillAsync_assigns_once_and_rejects_a_second_spelling()
+    {
+        var member = Member("Casey");
+        var shared = new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP");
+        var service = ForProfile(member, shared);
+        var input = new SkillInput(" payroll ", SkillCategory.Technical, Proficiency.Expert);
+
+        await service.AddSkillAsync(member.Id, input);
+        await Assert.ThrowsAsync<DuplicateSkillException>(() => service.AddSkillAsync(member.Id,
+            input with { DisplayName = "PAYROLL", Proficiency = Proficiency.Beginner }));
+
+        var link = Assert.Single(member.Skills);
+        Assert.Same(shared, link.Skill);
+        Assert.Equal(Proficiency.Expert, link.Proficiency);
+    }
+
+    /// <summary>Changing one member leaves the other side of the shared catalog intact.</summary>
+    [Fact]
+    public async Task UpdateSkillProficiencyAsync_and_RemoveSkillAsync_only_affect_the_chosen_member()
+    {
+        var skill = new Skill("SQL", SkillCategory.Technical);
+        var member = Member("Casey");
+        var other = Member("Robin");
+        var link = member.AssignSkill(skill, Proficiency.Beginner);
+        var original = other.AssignSkill(skill, Proficiency.Intermediate);
+        var service = ForProfile(member, skill);
+
+        await service.UpdateSkillProficiencyAsync(member.Id, skill.Id, Proficiency.Expert);
+        Assert.Equal(Proficiency.Expert, link.Proficiency);
+        Assert.Equal(link.LastUpdatedAt, member.UpdatedAt);
+        var updated = member.UpdatedAt;
+        await service.UpdateSkillProficiencyAsync(member.Id, skill.Id, Proficiency.Expert);
+        Assert.Equal(updated, member.UpdatedAt);
+        await service.RemoveSkillAsync(member.Id, skill.Id);
+
+        Assert.Empty(member.Skills);
+        Assert.True(member.UpdatedAt > updated);
+        Assert.Same(original, Assert.Single(skill.TeamMembers));
+        Assert.Equal(Proficiency.Intermediate, original.Proficiency);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.RemoveSkillAsync(member.Id, skill.Id));
+    }
+
+    /// <summary>Save the whole form once, preserving unchanged assignments and removing only discarded rows.</summary>
+    [Fact]
+    public async Task UpdateMemberAsync_reconciles_skills_and_detects_stale_forms()
+    {
+        var member = Member("Casey", Sql, Payroll);
+        var version = member.UpdatedAt;
+        var retained = member.Skills.Single(s => s.Skill.Name == Sql.Name);
+        var service = ForProfile(member, retained.Skill);
+        SkillInput[] entries = [
+            new(" sql ", SkillCategory.Technical, Proficiency.Beginner),
+            new("Orders", SkillCategory.DomainKnowledge, Proficiency.Expert, " Sample ")
+        ];
+
+        await service.UpdateMemberAsync(member.Id, version, " Casey Example ", "  ", " Finance ", entries);
+
+        Assert.Equal(("Casey Example", null, "Finance"), (member.Name, member.Role, member.Department));
+        Assert.Same(retained, member.Skills.Single(s => s.Skill.Name == "sql"));
+        Assert.Equal("Sample", member.Skills.Single(s => s.Skill.Name == "orders").Skill.BusinessApplication);
+        Assert.Equal(2, member.Skills.Count);
+        var savedVersion = member.UpdatedAt;
+        await service.UpdateMemberAsync(member.Id, savedVersion, member.Name, member.Role, member.Department, entries);
+        Assert.Equal(savedVersion, member.UpdatedAt);
+        await Assert.ThrowsAsync<ProfileConflictException>(() => service.UpdateMemberAsync(member.Id, version, "Stale", null, null, []));
+        Assert.Equal("Casey Example", member.Name);
+        Assert.Equal(2, member.Skills.Count);
+    }
+
+    /// <summary>Archived profiles behave exactly like missing profiles for both reads and writes.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Unavailable_members_cannot_be_edited(bool archived)
+    {
+        var member = archived ? Archived("Former", Sql) : null;
+        var service = ForProfile(member);
+        var id = member?.Id ?? Guid.NewGuid();
+
+        Assert.Null(await service.GetMemberForEditAsync(id));
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => service.AddSkillAsync(id,
+            new SkillInput("New", SkillCategory.Technical, Proficiency.Expert)));
+        if (member is not null)
+        {
+            Assert.Equal("sql", Assert.Single(member.Skills).Skill.Name);
+        }
+    }
+
+    private static TeamMemberService ForProfile(TeamMember? member, params Skill[] catalog)
+    {
+        var store = new Mock<IMemberProfileStore>(MockBehavior.Strict);
+        store.Setup(s => s.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(member);
+        store.Setup(s => s.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProfileChange change, CancellationToken _) => change.Apply(member, catalog.ToDictionary(skill => skill.Name)));
+        return new TeamMemberService(Mock.Of<ITeamDirectoryReader>(), store.Object);
     }
 
     private static TeamMemberService Create(params TeamMember[] members)
@@ -191,6 +322,6 @@ public sealed class TeamMemberServiceTests
         var reader = new Mock<ITeamDirectoryReader>();
         reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((DirectoryQuery query, CancellationToken _) => Execute(query, members));
-        return new TeamMemberService(reader.Object);
+        return new TeamMemberService(reader.Object, Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
     }
 }

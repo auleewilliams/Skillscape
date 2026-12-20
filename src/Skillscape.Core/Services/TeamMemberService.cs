@@ -1,11 +1,12 @@
+using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 
 namespace Skillscape.Core.Services;
 
-/// <summary>Applies the visibility, matching and ordering rules for the team directory.</summary>
-public sealed class TeamMemberService(ITeamDirectoryReader reader)
+/// <summary>Browses the active directory and manages members and their skill assignments.</summary>
+public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfileStore profiles)
 {
     /// <summary>Returns active profiles in name order, including members with no assigned skills.</summary>
     public async Task<IReadOnlyList<DirectoryMember>> GetActiveMembersAsync(CancellationToken cancellationToken = default)
@@ -32,4 +33,139 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader)
         Guid? memberId = null,
         CancellationToken cancellationToken = default)
         => reader.ReadAsync(new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize, memberId), cancellationToken);
+
+    /// <summary>Loads the complete active profile and the version used to detect concurrent edits.</summary>
+    public async Task<TeamMember?> GetMemberForEditAsync(Guid memberId, CancellationToken cancellationToken = default)
+    {
+        var member = await profiles.FindAsync(memberId, cancellationToken);
+        return member is { IsArchived: false } ? member : null;
+    }
+
+    /// <summary>Creates a member with all initial assignments or saves nothing if any row is invalid.</summary>
+    public Task<TeamMember> AddMemberAsync(string name, string? role = null, string? department = null,
+        IReadOnlyList<SkillInput>? skills = null, CancellationToken cancellationToken = default)
+    {
+        var member = new TeamMember(name, role, department);
+        var entries = ValidateSkills(skills ?? []);
+        return profiles.SaveAsync(new ProfileChange(null, entries.Keys, (_, catalog) =>
+        {
+            ApplySkills(member, entries, catalog);
+            return member;
+        }), cancellationToken);
+    }
+
+    /// <summary>Saves a complete form only if the member is still active and has not changed since loading.</summary>
+    public Task<TeamMember> UpdateMemberAsync(Guid memberId, DateTimeOffset expectedUpdatedAt, string name,
+        string? role, string? department, IReadOnlyList<SkillInput> skills, CancellationToken cancellationToken = default)
+    {
+        name = ProfileText.Required(name);
+        role = ProfileText.Optional(role);
+        department = ProfileText.Optional(department);
+        var entries = ValidateSkills(skills);
+        return ChangeAsync(memberId, entries.Keys, (member, catalog) =>
+        {
+            if (member.UpdatedAt != expectedUpdatedAt)
+            {
+                throw new ProfileConflictException();
+            }
+
+            member.UpdateDetails(name, role, department);
+            ApplySkills(member, entries, catalog);
+        }, cancellationToken);
+    }
+
+    /// <summary>Assigns one skill without changing any existing assignment.</summary>
+    /// <exception cref="DuplicateSkillException">The member already has the requested skill.</exception>
+    public Task<TeamMember> AddSkillAsync(Guid memberId, SkillInput skill, CancellationToken cancellationToken = default)
+    {
+        var entries = ValidateSkills([skill]);
+        return ChangeAsync(memberId, entries.Keys, (member, catalog) =>
+        {
+            if (member.Skills.Any(link => entries.ContainsKey(link.Skill.Name)))
+            {
+                throw new DuplicateSkillException();
+            }
+
+            var (candidate, proficiency) = entries.Values.Single();
+            member.AssignSkill(catalog.GetValueOrDefault(candidate.Name, candidate), proficiency);
+        }, cancellationToken);
+    }
+
+    /// <summary>Removes only this member's assignment, retaining the shared skill.</summary>
+    public Task<TeamMember> RemoveSkillAsync(Guid memberId, Guid skillId, CancellationToken cancellationToken = default)
+        => ChangeAsync(memberId, [], (member, _) => member.RemoveSkill(Assignment(member, skillId)), cancellationToken);
+
+    /// <summary>Updates a single assignment and the member timestamp when its proficiency changes.</summary>
+    public Task<TeamMember> UpdateSkillProficiencyAsync(Guid memberId, Guid skillId, Proficiency proficiency,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(proficiency))
+        {
+            throw new ArgumentOutOfRangeException(nameof(proficiency));
+        }
+
+        return ChangeAsync(memberId, [], (member, _) => Assignment(member, skillId).UpdateProficiency(proficiency), cancellationToken);
+    }
+
+    private Task<TeamMember> ChangeAsync(Guid memberId, IReadOnlyCollection<string> names,
+        Action<TeamMember, IReadOnlyDictionary<string, Skill>> apply, CancellationToken cancellationToken)
+        => profiles.SaveAsync(new ProfileChange(memberId, names, (member, catalog) =>
+        {
+            if (member is null || member.IsArchived || member.Id != memberId)
+            {
+                throw new MemberNotFoundException();
+            }
+
+            apply(member, catalog);
+            return member;
+        }), cancellationToken);
+
+    private static TeamMemberSkill Assignment(TeamMember member, Guid skillId)
+        => member.Skills.SingleOrDefault(link => link.SkillId == skillId)
+            ?? throw new KeyNotFoundException("This skill is not on the member's profile.");
+
+    private static Dictionary<string, (Skill Skill, Proficiency Proficiency)> ValidateSkills(IReadOnlyList<SkillInput> skills)
+    {
+        var entries = new Dictionary<string, (Skill, Proficiency)>(StringComparer.Ordinal);
+        foreach (var row in skills)
+        {
+            if (!Enum.IsDefined(row.Proficiency))
+            {
+                throw new ArgumentOutOfRangeException(nameof(skills));
+            }
+
+            var candidate = new Skill(row.DisplayName, row.Category, row.BusinessApplication);
+            if (!entries.TryAdd(candidate.Name, (candidate, row.Proficiency)))
+            {
+                throw new DuplicateSkillException();
+            }
+        }
+
+        return entries;
+    }
+
+    private static void ApplySkills(TeamMember member, IReadOnlyDictionary<string, (Skill Skill, Proficiency Proficiency)> entries,
+        IReadOnlyDictionary<string, Skill> catalog)
+    {
+        var previous = member.Skills.ToDictionary(link => link.Skill.Name);
+        foreach (var link in previous.Values)
+        {
+            if (entries.TryGetValue(link.Skill.Name, out var entry))
+            {
+                link.UpdateProficiency(entry.Proficiency);
+            }
+            else
+            {
+                member.RemoveSkill(link);
+            }
+        }
+
+        foreach (var (candidate, proficiency) in entries.Values)
+        {
+            if (!previous.ContainsKey(candidate.Name))
+            {
+                member.AssignSkill(catalog.GetValueOrDefault(candidate.Name, candidate), proficiency);
+            }
+        }
+    }
 }

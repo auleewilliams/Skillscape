@@ -52,8 +52,37 @@ public sealed class TeamMember
         var assignment = new TeamMemberSkill(this, skill, proficiency);
         _skills.Add(assignment);
         skill.AddAssignment(assignment);
-        UpdatedAt = assignment.LastUpdatedAt;
         return assignment;
+    }
+
+    internal void UpdateDetails(string name, string? role, string? department)
+    {
+        var details = (ProfileText.Required(name), ProfileText.Optional(role), ProfileText.Optional(department));
+        if (details != (Name, Role, Department))
+        {
+            RecordChange();
+            (Name, Role, Department) = details;
+        }
+    }
+
+    internal void RemoveSkill(TeamMemberSkill assignment)
+    {
+        RecordChange();
+        _skills.Remove(assignment);
+        assignment.Skill.RemoveAssignment(assignment);
+    }
+
+    internal DateTimeOffset RecordChange()
+    {
+        if (IsArchived)
+        {
+            throw new InvalidOperationException("An archived member cannot be edited.");
+        }
+
+        // An edit must invalidate older forms even if two changes share a clock tick.
+        var now = DateTimeOffset.UtcNow;
+        UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddTicks(1);
+        return UpdatedAt;
     }
 
     /// <summary>Hides this member without deleting their profile or assignments.</summary>
