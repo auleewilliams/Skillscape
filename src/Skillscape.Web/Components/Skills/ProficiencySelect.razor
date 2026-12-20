@@ -1,4 +1,5 @@
 <MudSelect @ref="_input" T="Proficiency" Label="Proficiency" aria-label="Proficiency" Variant="Variant.Outlined" Margin="Margin.Dense"
+           Error="@(!Enum.IsDefined(Value))" ErrorText="Choose a proficiency level."
            Value="Value" ValueChanged="ValueChanged" Disabled="Disabled">
     @foreach (var level in Enum.GetValues<Proficiency>())
     {

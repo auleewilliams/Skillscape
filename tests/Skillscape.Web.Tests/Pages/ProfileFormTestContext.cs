@@ -50,8 +50,11 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
-    private protected static void Click(IRenderedComponent<IComponent> page, string label)
-        => page.FindAll("button").Single(button => button.TextContent.Trim() == label).Click();
+    private protected static Task ClickAsync(IRenderedComponent<IComponent> page, string label)
+        => page.InvokeAsync(() => page.FindAll("button").Single(button => button.TextContent.Trim() == label).ClickAsync(new()));
+
+    private protected static Task EnterAsync(IRenderedComponent<IComponent> page, string label, string text)
+        => page.InvokeAsync(() => page.Find($"input[aria-label='{label}']").InputAsync(new ChangeEventArgs { Value = text }));
 
     private protected void AssertNoSave()
         => Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -251,7 +251,8 @@
             WarnDuplicate();
         }
 
-        return _nameError is null && _saveError is null && _rows.All(row => row.Error is null);
+        return _nameError is null && _saveError is null &&
+            _rows.All(row => row.Error is null && Enum.IsDefined(row.Category) && Enum.IsDefined(row.Proficiency));
     }
 
     private void WarnDuplicate() => Snackbar.Add("You've already added this skill", Severity.Warning);
