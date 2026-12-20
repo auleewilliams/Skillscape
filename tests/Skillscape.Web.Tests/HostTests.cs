@@ -8,6 +8,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using Skillscape.Core.Entities;
+using Skillscape.Core.Enums;
+using Skillscape.Core.Services;
 using Skillscape.Data.Context;
 using Skillscape.Web.Components;
 
@@ -72,22 +74,72 @@ public sealed class HostTests : IDisposable
         Assert.True(services.IsService(typeof(ISnackbar)));
     }
 
+    /// <summary>The application service is shared inside one scope and isolated across scopes.</summary>
+    [Fact]
+    public async Task Team_member_service_is_scoped()
+    {
+        await using var app = new TestHost(ConnectionString);
+        await using var first = app.Services.CreateAsyncScope();
+        await using var second = app.Services.CreateAsyncScope();
+        var service = first.ServiceProvider.GetRequiredService<TeamMemberService>();
+        Assert.Same(service, first.ServiceProvider.GetRequiredService<TeamMemberService>());
+        Assert.NotSame(service, second.ServiceProvider.GetRequiredService<TeamMemberService>());
+        Assert.Empty(await service.GetActiveMembersAsync());
+    }
+
     /// <summary>The host prerenders the root route and enables interactive server rendering.</summary>
     [Fact]
-    public async Task Home_bootstraps_interactive_server_components()
+    public async Task Directory_bootstraps_interactive_server_components()
     {
         await using var app = new TestHost(ConnectionString);
         using var client = CreateClient(app);
         var html = await client.GetStringAsync("/");
 
-        Assert.Contains("<title>Skillscape</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Team directory | Skillscape</title>", html, StringComparison.Ordinal);
         var document = await new HtmlParser().ParseDocumentAsync(html);
         var appRoot = Assert.Single(document.QuerySelectorAll("#app"));
         // The providers and HeadOutlet alone must not satisfy the interactivity check.
         Assert.Contains("\"type\":\"server\"", appRoot.InnerHtml, StringComparison.Ordinal);
         Assert.Contains("Skillscape", Assert.Single(appRoot.QuerySelectorAll("header")).TextContent);
-        Assert.Equal("Skillscape", Assert.Single(appRoot.QuerySelectorAll("main h1")).TextContent);
+        Assert.Equal("Team directory", Assert.Single(appRoot.QuerySelectorAll("main h1")).TextContent);
+        Assert.Contains("Add the first team member", appRoot.TextContent);
+        Assert.NotNull(appRoot.QuerySelector("main a[href='/member/new']"));
         Assert.Contains("_framework/blazor.web", html, StringComparison.Ordinal);
+    }
+
+    /// <summary>Follow both directory links and confirm that archived members cannot be read by ID.</summary>
+    [Fact]
+    public async Task Directory_uses_the_migrated_database_and_only_links_active_entries()
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app);
+        var factory = app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        var active = new TeamMember("Example One", "Analyst", "Delivery");
+        active.AssignSkill(new Skill("Example skill", SkillCategory.Technical), Proficiency.Expert);
+        var former = new TeamMember("Former teammate");
+        former.Archive();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            db.TeamMembers.AddRange(active, former);
+            await db.SaveChangesAsync();
+        }
+
+        var document = await new HtmlParser().ParseDocumentAsync(await client.GetStringAsync("/"));
+        var card = Assert.Single(document.QuerySelectorAll("main a[href^='/member/']:not([href='/member/new'])"));
+        Assert.Equal($"/member/{active.Id}", card.GetAttribute("href"));
+        Assert.Contains("Example One", document.Body!.TextContent);
+        Assert.Contains("Example skill", document.Body.TextContent);
+        Assert.DoesNotContain(former.Name, document.Body.TextContent);
+
+        var entry = await client.GetStringAsync(card.GetAttribute("href"));
+        Assert.Contains("Example One", entry);
+        Assert.Contains("Example skill", entry);
+        var missing = await client.GetStringAsync($"/member/{former.Id}");
+        Assert.Contains("Member not found", missing);
+        Assert.DoesNotContain(former.Name, missing);
+        var add = await client.GetStringAsync("/member/new");
+        Assert.Contains("Add Team Member", add);
+        Assert.Contains("href=\"/\"", add);
     }
 
     /// <summary>Local MudBlazor assets linked by the document are actually served by this host.</summary>
@@ -113,6 +165,7 @@ public sealed class HostTests : IDisposable
     [InlineData("/missing-route")]
     [InlineData("/counter")]
     [InlineData("/weather")]
+    [InlineData("/member/not-a-guid")]
     public async Task Unknown_route_returns_a_not_found_page(string path)
     {
         await using var app = new TestHost(ConnectionString);

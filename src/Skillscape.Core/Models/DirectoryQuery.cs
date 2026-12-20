@@ -17,8 +17,9 @@ public sealed class DirectoryQuery
     private readonly string? _selected;
     private readonly int _page;
     private readonly int _pageSize;
+    private readonly Guid? _memberId;
 
-    internal DirectoryQuery(string? search, SkillCategory? category, string? skillName, bool namesOnly, int page, int pageSize)
+    internal DirectoryQuery(string? search, SkillCategory? category, string? skillName, bool namesOnly, int page, int pageSize, Guid? memberId = null)
     {
         if (category.HasValue && !Enum.IsDefined(category.Value))
         {
@@ -33,6 +34,7 @@ public sealed class DirectoryQuery
         _selected = string.IsNullOrWhiteSpace(skillName) ? null : Skill.NormalizeName(skillName);
         _page = page;
         _pageSize = pageSize;
+        _memberId = memberId;
     }
 
     /// <summary>Restricts matching and displayed skills to this category when set.</summary>
@@ -54,6 +56,7 @@ public sealed class DirectoryQuery
     {
         var active = candidates.Where(row => !row.IsArchived).ToArray();
         var matches = active.Where(row => row.InCategory &&
+                (_memberId is null || _memberId == row.Id) &&
                 (_selected is null || row.SelectedLevel.HasValue) &&
                 (_term is null || row.SearchLevel.HasValue || row.Name.Contains(_term, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(row => row.SelectedLevel ?? row.SearchLevel)

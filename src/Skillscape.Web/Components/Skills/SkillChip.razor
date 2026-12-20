@@ -1,0 +1,20 @@
+<MudChip T="string" Class="@ChipClass" Size="Size.Small" Ripple="false">
+    <span class="skill-label">
+        @Skill.DisplayName
+        @if (Skill.BusinessApplication is { } application)
+        {
+            <span class="skill-application">@($" ({application})")</span>
+        }
+    </span>
+    <span class="skill-level">@($" {Skill.Proficiency}")</span>
+</MudChip>
+
+@code {
+    /// <summary>The member's assignment, with its original catalog spelling and declared level.</summary>
+    [Parameter, EditorRequired]
+    public required DirectorySkill Skill { get; set; }
+
+    private string ChipClass => Skill.Category == SkillCategory.Technical
+        ? "skill-chip skill-technical"
+        : "skill-chip skill-domain";
+}

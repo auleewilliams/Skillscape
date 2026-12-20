@@ -1,13 +1,18 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
+using Skillscape.Core.Interfaces;
+using Skillscape.Core.Services;
 using Skillscape.Data.Context;
+using Skillscape.Data.Repositories;
 using Skillscape.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddMudServices();
+builder.Services.AddScoped<ITeamDirectoryReader, TeamDirectoryReader>();
+builder.Services.AddScoped<TeamMemberService>();
 builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
 {
     var setting = services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection");

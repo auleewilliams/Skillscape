@@ -144,6 +144,19 @@ public sealed class TeamMemberServiceTests
         Assert.Equal("A SQL trainer", Assert.Single(result.Members).Name);
     }
 
+    /// <summary>A linked read-only entry uses identity even when active and archived names collide.</summary>
+    [Fact]
+    public async Task BrowseAsync_returns_only_the_requested_active_entry()
+    {
+        var active = Member("Alex", Sql);
+        var archived = Archived("Alex", Payroll);
+        var service = Create(Member("Alex"), archived, active);
+
+        Assert.Equal(active.Id, Assert.Single((await service.BrowseAsync(memberId: active.Id)).Members).Id);
+        Assert.Empty((await service.BrowseAsync(memberId: archived.Id)).Members);
+        Assert.Empty((await service.BrowseAsync(memberId: Guid.NewGuid())).Members);
+    }
+
     /// <summary>Replacing a query can cancel work at the persistence boundary.</summary>
     [Fact]
     public async Task BrowseAsync_forwards_cancellation()

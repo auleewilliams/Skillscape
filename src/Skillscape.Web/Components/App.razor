@@ -12,7 +12,9 @@
 </head>
 <body>
     <MudThemeProvider ObserveSystemDarkModeChange="false" @rendermode="InteractiveServer" />
-    <MudPopoverProvider @rendermode="InteractiveServer" />
+    <div role="region" aria-label="Menu options">
+        <MudPopoverProvider @rendermode="InteractiveServer" />
+    </div>
     <MudDialogProvider @rendermode="InteractiveServer" />
     <MudSnackbarProvider @rendermode="InteractiveServer" />
     <div id="app">

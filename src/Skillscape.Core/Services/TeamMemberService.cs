@@ -29,6 +29,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader)
         string? skillName = null,
         int page = 1,
         int pageSize = int.MaxValue,
+        Guid? memberId = null,
         CancellationToken cancellationToken = default)
-        => reader.ReadAsync(new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize), cancellationToken);
+        => reader.ReadAsync(new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize, memberId), cancellationToken);
 }
