@@ -90,6 +90,18 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Empty(await _skills.GetAutocompleteSuggestionsAsync("_"));
     }
 
+    /// <summary>The first page of suggestions should be full even when earlier names are already selected.</summary>
+    [Fact]
+    public async Task Suggestions_are_bounded_after_exclusion_and_sorted_before_limiting()
+    {
+        var entries = Enumerable.Range(1, 15).Reverse().Select(n => Sql with { DisplayName = $"Tool {n:D2}" }).ToArray();
+        await _members.AddMemberAsync("Example", skills: entries);
+
+        var matches = await _skills.GetAutocompleteSuggestionsAsync("TOOL", [" tool 01 ", "Tool 02"]);
+
+        Assert.Equal(Enumerable.Range(3, 10).Select(n => $"Tool {n:D2}"), matches.Select(skill => skill.DisplayName));
+    }
+
     /// <summary>Editing details and assignments updates the directory without affecting anyone else's skills.</summary>
     [Fact]
     public async Task Saving_a_profile_preserves_unchanged_links_and_allows_removing_the_last_skill()
@@ -167,6 +179,23 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Empty(await _members.GetActiveMembersAsync());
         Assert.Equal("Former", (await db.TeamMembers.IgnoreQueryFilters().AsNoTracking().SingleAsync()).Name);
         Assert.Equal(first.Id, (await db.TeamMemberSkills.IgnoreQueryFilters().SingleAsync()).TeamMemberId);
+    }
+
+    /// <summary>Only another active member should trigger the non-blocking duplicate name warning.</summary>
+    [Fact]
+    public async Task Duplicate_name_check_ignores_archived_members_and_the_profile_being_edited()
+    {
+        var current = await _members.AddMemberAsync("Riley Example");
+        await using var db = await _factory.CreateDbContextAsync();
+        var former = new TeamMember("Riley Example");
+        former.Archive();
+        db.TeamMembers.Add(former);
+        await db.SaveChangesAsync();
+
+        Assert.False(await _members.HasDuplicateNameAsync("Riley Example", current.Id));
+        Assert.True(await _members.HasDuplicateNameAsync("riley example"));
+        await _members.AddMemberAsync("RILEY EXAMPLE");
+        Assert.True(await _members.HasDuplicateNameAsync(" Riley Example ", current.Id));
     }
 
     /// <summary>A database failure on a later assignment rolls back the whole form, including new catalog entries.</summary>

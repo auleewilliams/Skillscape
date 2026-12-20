@@ -7,6 +7,9 @@ namespace Skillscape.Core.Services;
 /// <summary>Matches free-text skill names to the team's shared catalog.</summary>
 public sealed class SkillService(ISkillCatalog catalog)
 {
+    /// <summary>Maximum number of choices shown for one prefix.</summary>
+    public const int SuggestionLimit = 10;
+
     /// <summary>Reuses the original spelling and details of an existing skill, or creates it once.</summary>
     public Task<Skill> FindOrCreateAsync(string displayName, SkillCategory category, string? businessApplication = null,
         CancellationToken cancellationToken = default)
@@ -23,9 +26,11 @@ public sealed class SkillService(ISkillCatalog catalog)
 
         var excluded = (excludedNames ?? []).Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(Skill.NormalizeName).ToHashSet(StringComparer.Ordinal);
-        var matches = await catalog.FindByPrefixAsync(Skill.NormalizeName(prefix), cancellationToken);
+        // Allow for every excluded name appearing at the start of the matching range.
+        var matches = await catalog.FindByPrefixAsync(Skill.NormalizeName(prefix), SuggestionLimit + excluded.Count, cancellationToken);
         return matches.Where(skill => !excluded.Contains(skill.Name))
             .OrderBy(skill => skill.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .Take(SuggestionLimit)
             .ToArray();
     }
 }

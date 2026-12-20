@@ -10,10 +10,18 @@ namespace Skillscape.Data.Repositories;
 public sealed class MemberProfileStore(IDbContextFactory<AppDbContext> contexts) : IMemberProfileStore
 {
     /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ReadNamesAsync(Guid? exceptMemberId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.TeamMembers.Where(member => member.Id != exceptMemberId)
+            .Select(member => member.Name).ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<TeamMember?> FindAsync(Guid memberId, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        return await Profiles(db).AsNoTracking().SingleOrDefaultAsync(m => m.Id == memberId, cancellationToken);
+        return await Profile(db, memberId).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -23,7 +31,7 @@ public sealed class MemberProfileStore(IDbContextFactory<AppDbContext> contexts)
         // Serialize the version check and catalog lookup with other SQLite writers, never with user input.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var current = change.MemberId is Guid id
-            ? await Profiles(db).SingleOrDefaultAsync(m => m.Id == id, cancellationToken)
+            ? await Profile(db, id).SingleOrDefaultAsync(cancellationToken)
             : null;
         var names = change.SkillNames.ToArray();
         var catalog = names.Length == 0 ? new Dictionary<string, Skill>() :
@@ -40,6 +48,8 @@ public sealed class MemberProfileStore(IDbContextFactory<AppDbContext> contexts)
         return member;
     }
 
-    private static IQueryable<TeamMember> Profiles(AppDbContext db)
-        => db.TeamMembers.Include(member => member.Skills).ThenInclude(link => link.Skill);
+    private static IQueryable<TeamMember> Profile(AppDbContext db, Guid id)
+        // Filter inside the include too. Otherwise SQLite materializes the entire active assignment join.
+        => db.TeamMembers.Where(member => member.Id == id)
+            .Include(member => member.Skills.Where(link => link.TeamMemberId == id)).ThenInclude(link => link.Skill);
 }

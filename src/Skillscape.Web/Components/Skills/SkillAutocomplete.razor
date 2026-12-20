@@ -4,7 +4,7 @@
                  AdornmentAriaLabel="Toggle skill suggestions"
                  Variant="Variant.Outlined" Margin="Margin.Dense" Text="@Value" TextChanged="TextChangedAsync"
                  ValueChanged="SelectAsync" SearchFunc="SearchAsync" CoerceText="false" MinCharacters="1"
-                 MaxLength="@ProfileText.MaxLength" ShowProgressIndicator Disabled="Disabled"
+                 MaxLength="@ProfileText.MaxLength" MaxItems="@SkillService.SuggestionLimit" ShowProgressIndicator Disabled="Disabled"
                  Error="@(Error is not null)" ErrorText="@Error" />
 @if (_suggestionsFailed)
 {

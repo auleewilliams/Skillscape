@@ -34,6 +34,14 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         CancellationToken cancellationToken = default)
         => reader.ReadAsync(new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize, memberId), cancellationToken);
 
+    /// <summary>Checks for another active member with the same name, using Unicode case-insensitive matching.</summary>
+    public async Task<bool> HasDuplicateNameAsync(string name, Guid? exceptMemberId = null, CancellationToken cancellationToken = default)
+    {
+        var trimmed = ProfileText.Required(name);
+        var names = await profiles.ReadNamesAsync(exceptMemberId, cancellationToken);
+        return names.Contains(trimmed, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>Loads the complete active profile and the version used to detect concurrent edits.</summary>
     public async Task<TeamMember?> GetMemberForEditAsync(Guid memberId, CancellationToken cancellationToken = default)
     {

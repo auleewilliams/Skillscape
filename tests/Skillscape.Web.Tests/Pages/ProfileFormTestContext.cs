@@ -8,7 +8,6 @@ using Skillscape.Core.Entities;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 using Skillscape.Core.Services;
-using Skillscape.Tests;
 
 namespace Skillscape.Web.Tests.Pages;
 
@@ -28,19 +27,19 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
     /// <summary>Keep the form independent of the member until the store receives a save.</summary>
     protected ProfileFormTestContext()
     {
-        var reader = new Mock<ITeamDirectoryReader>(MockBehavior.Strict);
-        reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DirectoryQuery query, CancellationToken _) => DirectorySamples.Execute(query, Directory));
+        Profiles.Setup(p => p.ReadNamesAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid? exceptId, CancellationToken _) => Directory.Where(m => m.Id != exceptId).Select(m => m.Name).ToArray());
         Profiles.Setup(p => p.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => Current);
         Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ProfileChange change, CancellationToken _) => Saved = change.Apply(Current, Skills.ToDictionary(s => s.Name)));
-        Catalog.Setup(c => c.FindByPrefixAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string prefix, CancellationToken _) => Skills.Where(s => s.Name.StartsWith(prefix, StringComparison.Ordinal)).ToArray());
+        Catalog.Setup(c => c.FindByPrefixAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string prefix, int limit, CancellationToken _) =>
+                Skills.Where(s => s.Name.StartsWith(prefix, StringComparison.Ordinal)).Take(limit).ToArray());
 
         Services.AddMudServices();
         Services.AddSingleton(Profiles.Object);
         Services.AddSingleton(Catalog.Object);
-        Services.AddSingleton(reader.Object);
+        Services.AddSingleton(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict));
         Services.AddScoped<TeamMemberService>();
         Services.AddScoped<SkillService>();
         JSInterop.Mode = JSRuntimeMode.Loose;

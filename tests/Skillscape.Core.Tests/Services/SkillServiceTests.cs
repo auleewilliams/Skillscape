@@ -52,7 +52,7 @@ public sealed class SkillServiceTests
     public async Task GetAutocompleteSuggestionsAsync_normalizes_prefix_orders_and_excludes_selected_names()
     {
         using var request = new CancellationTokenSource();
-        _catalog.Setup(c => c.FindByPrefixAsync("sq", request.Token)).ReturnsAsync([
+        _catalog.Setup(c => c.FindByPrefixAsync("sq", SkillService.SuggestionLimit + 2, request.Token)).ReturnsAsync([
             new Skill("SQLite", SkillCategory.Technical),
             new Skill("SQL", SkillCategory.Technical),
             new Skill("Square", SkillCategory.DomainKnowledge),

@@ -140,10 +140,10 @@
 
         try
         {
-            var matches = await Members.SearchByNameAsync(name, _lifetime.Token);
-            if (name == _name.Trim() && matches.Any(m => m.Id != Member?.Id && m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            var duplicate = await Members.HasDuplicateNameAsync(name, Member?.Id, _lifetime.Token);
+            if (name == _name.Trim())
             {
-                _nameNotice = "A member with this name already exists. A role or department can help tell you apart.";
+                _nameNotice = duplicate ? "A member with this name already exists. A role or department can help tell you apart." : null;
             }
         }
         catch (Exception) when (_lifetime.IsCancellationRequested) { }

@@ -58,7 +58,7 @@ public sealed class AddMemberTests : ProfileFormTestContext
     [Fact]
     public void Failed_suggestions_preserve_typed_names()
     {
-        Catalog.Setup(c => c.FindByPrefixAsync("rust", It.IsAny<CancellationToken>()))
+        Catalog.Setup(c => c.FindByPrefixAsync("rust", It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("private catalog error"));
         var page = Render<AddMember>();
         page.Find("input[aria-label='Name']").Input("Example");

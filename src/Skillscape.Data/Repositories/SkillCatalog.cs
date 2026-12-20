@@ -26,11 +26,13 @@ public sealed class SkillCatalog(IDbContextFactory<AppDbContext> contexts) : ISk
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Skill>> FindByPrefixAsync(string normalizedPrefix, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Skill>> FindByPrefixAsync(string normalizedPrefix, int limit, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await db.Skills.AsNoTracking()
             .Where(skill => skill.Name.StartsWith(normalizedPrefix) && skill.TeamMembers.Any())
+            .OrderBy(skill => skill.Name)
+            .Take(limit)
             .ToListAsync(cancellationToken);
     }
 }

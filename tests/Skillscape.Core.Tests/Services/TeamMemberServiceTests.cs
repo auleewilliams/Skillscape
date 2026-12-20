@@ -203,6 +203,21 @@ public sealed class TeamMemberServiceTests
         Assert.Empty(first.Skills);
     }
 
+    /// <summary>Compare whole names, including non-ASCII capitals, without fetching directory cards.</summary>
+    [Fact]
+    public async Task Duplicate_name_check_uses_only_other_active_names_and_respects_cancellation()
+    {
+        var id = Guid.NewGuid();
+        using var request = new CancellationTokenSource();
+        var store = new Mock<IMemberProfileStore>(MockBehavior.Strict);
+        store.Setup(s => s.ReadNamesAsync(id, request.Token)).ReturnsAsync(["Élodie Example"]);
+        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict), store.Object);
+
+        Assert.True(await service.HasDuplicateNameAsync("  élodie EXAMPLE ", id, request.Token));
+        Assert.False(await service.HasDuplicateNameAsync("Élodie", id, request.Token));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.HasDuplicateNameAsync("  "));
+    }
+
     /// <summary>Check all rows before attempting to write even the first one.</summary>
     [Fact]
     public async Task Invalid_profile_details_and_skill_rows_never_reach_the_store()
