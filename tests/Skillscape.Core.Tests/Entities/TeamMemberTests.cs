@@ -96,6 +96,26 @@ public class TeamMemberTests
         Assert.Equal(archived, member.UpdatedAt);
     }
 
+    /// <summary>A previously loaded assignment cannot be used to change an archived profile.</summary>
+    [Fact]
+    public void Archiving_protects_existing_levels_and_prevents_new_assignments()
+    {
+        var member = new TeamMember("Member");
+        var link = member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Beginner);
+        var other = new Skill("Orders", SkillCategory.DomainKnowledge);
+        var assigned = link.LastUpdatedAt;
+        member.Archive();
+        var archived = member.UpdatedAt;
+
+        Assert.Throws<InvalidOperationException>(() => link.UpdateProficiency(Proficiency.Expert));
+        Assert.Throws<InvalidOperationException>(() => member.AssignSkill(other, Proficiency.Intermediate));
+
+        Assert.Equal(archived, member.UpdatedAt);
+        Assert.Equal(assigned, link.LastUpdatedAt);
+        Assert.Equal(Proficiency.Beginner, Assert.Single(member.Skills).Proficiency);
+        Assert.Empty(other.TeamMembers);
+    }
+
     /// <summary>An invalid level cannot create a partial link or corrupt an existing one.</summary>
     [Theory]
     [InlineData(0)]

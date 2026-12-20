@@ -164,6 +164,36 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(Proficiency.Expert, (await db.TeamMemberSkills.SingleAsync(s => s.TeamMemberId == first.Id)).Proficiency);
     }
 
+    /// <summary>Two competing forms based on the same version must never mix their details or skills.</summary>
+    [Fact]
+    public async Task Only_one_editor_can_commit_a_given_profile_version()
+    {
+        var original = await _members.AddMemberAsync("Original");
+
+        async Task<string?> TrySaveAsync(string name)
+        {
+            try
+            {
+                await _members.UpdateMemberAsync(original.Id, original.UpdatedAt, name, null, null,
+                    [Sql with { DisplayName = $"{name} skill" }]);
+                return name;
+            }
+            catch (ProfileConflictException)
+            {
+                return null;
+            }
+        }
+
+        var results = await Task.WhenAll(Task.Run(() => TrySaveAsync("First")), Task.Run(() => TrySaveAsync("Second")));
+        var winner = Assert.Single(results.OfType<string>());
+        var saved = await _members.GetMemberForEditAsync(original.Id);
+        Assert.NotNull(saved);
+        Assert.Equal(winner, saved.Name);
+        Assert.Equal($"{winner} skill", Assert.Single(saved.Skills).Skill.DisplayName);
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Equal(1, await db.Skills.CountAsync());
+    }
+
     /// <summary>Even a valid old form must not modify assignments once an archive has committed.</summary>
     [Fact]
     public async Task Archived_members_are_unavailable_and_keep_their_skills()
@@ -203,10 +233,7 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
     public async Task Failed_assignment_rolls_back_the_member_and_catalog_changes()
     {
         await using var db = await _factory.CreateDbContextAsync();
-        await db.Database.ExecuteSqlRawAsync("""
-            CREATE TRIGGER reject_assignment BEFORE INSERT ON TeamMemberSkill
-            WHEN NEW.Proficiency = 3 BEGIN SELECT RAISE(ABORT, 'test failure'); END;
-            """);
+        await RejectExpertAssignmentAsync(db);
         await Assert.ThrowsAsync<DbUpdateException>(() => _members.AddMemberAsync("Test", skills: [
             Sql, Sql with { DisplayName = "Git", Proficiency = Proficiency.Expert }
         ]));
@@ -215,6 +242,31 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Empty(await db.TeamMemberSkills.ToListAsync());
         Assert.Empty(await db.Skills.ToListAsync());
     }
+
+    /// <summary>Rolling back an edit also restores removed assignments and the version needed for retry.</summary>
+    [Fact]
+    public async Task Failed_edit_preserves_the_original_profile_and_version()
+    {
+        var original = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        await using var db = await _factory.CreateDbContextAsync();
+        await RejectExpertAssignmentAsync(db);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _members.UpdateMemberAsync(
+            original.Id, original.UpdatedAt, "Changed", "Engineer", null,
+            [Sql with { DisplayName = "Rust", Proficiency = Proficiency.Expert }]));
+
+        var saved = await _members.GetMemberForEditAsync(original.Id);
+        Assert.NotNull(saved);
+        Assert.Equal((original.Name, original.Role, original.UpdatedAt), (saved.Name, saved.Role, saved.UpdatedAt));
+        Assert.Equal(Assert.Single(original.Skills).SkillId, Assert.Single(saved.Skills).SkillId);
+        Assert.Equal("SQL", (await db.Skills.SingleAsync()).DisplayName);
+    }
+
+    private static Task RejectExpertAssignmentAsync(AppDbContext db)
+        => db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_assignment BEFORE INSERT ON TeamMemberSkill
+            WHEN NEW.Proficiency = 3 BEGIN SELECT RAISE(ABORT, 'test failure'); END;
+            """);
 
     private sealed class ContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
     {

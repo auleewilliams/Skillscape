@@ -328,7 +328,9 @@ public sealed class TeamMemberServiceTests
         var store = new Mock<IMemberProfileStore>(MockBehavior.Strict);
         store.Setup(s => s.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(member);
         store.Setup(s => s.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ProfileChange change, CancellationToken _) => change.Apply(member, catalog.ToDictionary(skill => skill.Name)));
+            .ReturnsAsync((ProfileChange change, CancellationToken _) => change.Apply(
+                member?.Id == change.MemberId ? member : null,
+                catalog.Where(skill => change.SkillNames.Contains(skill.Name)).ToDictionary(skill => skill.Name)));
         return new TeamMemberService(Mock.Of<ITeamDirectoryReader>(), store.Object);
     }
 
