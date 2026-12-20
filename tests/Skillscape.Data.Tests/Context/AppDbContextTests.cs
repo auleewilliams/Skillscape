@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Data.Context;
+using Skillscape.Data.Repositories;
 
 namespace Skillscape.Data.Tests.Context;
 
@@ -23,6 +24,51 @@ public sealed class AppDbContextTests : IAsyncLifetime
 
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
+
+    /// <summary>Directory projections use a fresh context and never expose archived people or their private skills.</summary>
+    [Fact]
+    public async Task Directory_reads_only_active_members_with_current_assignments()
+    {
+        var member = new TeamMember("Example", "Analyst", "Accounts");
+        var other = new TeamMember("Example");
+        var archived = new TeamMember("Archived");
+        var shared = new Skill(" PAYroll ", SkillCategory.DomainKnowledge, "Sample ERP");
+        member.AssignSkill(shared, Proficiency.Intermediate);
+        archived.AssignSkill(shared, Proficiency.Expert);
+        archived.AssignSkill(new Skill("Private", SkillCategory.Technical), Proficiency.Beginner);
+        archived.Archive();
+        _db.TeamMembers.AddRange(member, other, archived);
+        await _db.SaveChangesAsync();
+        var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var reader = new TeamDirectoryReader(factory);
+
+        var result = await reader.ReadAsync();
+
+        Assert.Equal(2, result.Count);
+        Assert.Empty(Assert.Single(result, m => m.Id == other.Id).Skills);
+        var saved = Assert.Single(result, m => m.Id == member.Id);
+        Assert.Equal((member.Name, member.Role, member.Department), (saved.Name, saved.Role, saved.Department));
+        var skill = Assert.Single(saved.Skills);
+        Assert.Equal("payroll", skill.Name);
+        Assert.Equal("PAYroll", skill.DisplayName);
+        Assert.Equal(SkillCategory.DomainKnowledge, skill.Category);
+        Assert.Equal("Sample ERP", skill.BusinessApplication);
+        Assert.Equal(Proficiency.Intermediate, skill.Proficiency);
+        Assert.Throws<ObjectDisposedException>(() => factory.LastCreated!.TeamMembers);
+
+        member.Archive();
+        await _db.SaveChangesAsync();
+        Assert.Equal(other.Id, Assert.Single(await reader.ReadAsync()).Id);
+        Assert.Equal(3, await _db.TeamMemberSkills.IgnoreQueryFilters().CountAsync());
+    }
+
+    private sealed class DirectoryContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
+    {
+        public AppDbContext? LastCreated { get; private set; }
+
+        public AppDbContext CreateDbContext() => LastCreated = new AppDbContext(options);
+    }
 
     /// <summary>The committed migrations build the current model and its lookup indexes from scratch.</summary>
     [Fact]
