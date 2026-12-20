@@ -26,6 +26,21 @@ public sealed class AppDbContextTests : IAsyncLifetime
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
 
+    /// <summary>Preparing the selector only compiles its query. Fetching rows waits for a directory read.</summary>
+    [Fact]
+    public async Task Preparing_skill_query_does_not_open_a_database()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        var opened = false;
+        connection.StateChange += (_, change) => opened |= change.CurrentState == System.Data.ConnectionState.Open;
+        await using var startup = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection).Options);
+
+        TeamDirectoryReader.PrepareSkillQuery(startup);
+
+        Assert.False(opened);
+    }
+
     /// <summary>Directory projections use a fresh context and never expose archived people or their private skills.</summary>
     [Fact]
     public async Task Directory_reads_only_active_members_with_current_assignments()

@@ -6,9 +6,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
+using Skillscape.Core.Interfaces;
+using Skillscape.Core.Models;
 using Skillscape.Core.Services;
 using Skillscape.Data.Context;
 using Skillscape.Web.Components;
@@ -107,6 +110,27 @@ public sealed class HostTests : IDisposable
         Assert.Contains("_framework/blazor.web", html, StringComparison.Ordinal);
     }
 
+    /// <summary>Each directory request gets one read. Failures stay local to that response and preserve the retry UI.</summary>
+    [Fact]
+    public async Task Prerender_reads_once_per_directory_request_and_recovers_after_failure()
+    {
+        var reader = new Mock<ITeamDirectoryReader>(MockBehavior.Strict);
+        reader.SetupSequence(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .Throws(new InvalidOperationException("private database error"))
+            .ReturnsAsync(new DirectoryResult([], [], 0, 0, 1));
+        await using var host = new TestHost(ConnectionString);
+        await using var app = host.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton(reader.Object)));
+        using var client = CreateClient(app);
+
+        var failed = await client.GetStringAsync("/");
+        Assert.Contains("Retry", failed);
+        Assert.DoesNotContain("private database error", failed);
+        Assert.Contains("Add Team Member", await client.GetStringAsync("/member/new"));
+        Assert.Contains("Add the first team member", await client.GetStringAsync("/"));
+        reader.Verify(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
     /// <summary>Follow both directory links and confirm that archived members cannot be read by ID.</summary>
     [Fact]
     public async Task Directory_uses_the_migrated_database_and_only_links_active_entries()
@@ -178,7 +202,7 @@ public sealed class HostTests : IDisposable
         Assert.NotNull(document.QuerySelector("nav a[href='/']"));
     }
 
-    private static HttpClient CreateClient(TestHost app) => app.CreateClient(new WebApplicationFactoryClientOptions
+    private static HttpClient CreateClient(WebApplicationFactory<App> app) => app.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false

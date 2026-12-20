@@ -9,9 +9,19 @@ namespace Skillscape.Data.Repositories;
 /// <summary>Projects active profiles and their skills using one short-lived context per directory read.</summary>
 public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts) : ITeamDirectoryReader
 {
+    private static readonly Func<AppDbContext, IAsyncEnumerable<string>> ActiveSkillNames = EF.CompileAsyncQuery(
+        (AppDbContext db) => db.Skills.Where(skill => skill.TeamMembers.Any())
+            .OrderBy(skill => skill.Name)
+            .Select(skill => skill.DisplayName));
+
+    /// <summary>Compiles the directory's skill filter query without reading or caching any rows.</summary>
+    public static void PrepareSkillQuery(AppDbContext db) => _ = ActiveSkillNames(db);
+
     /// <inheritdoc />
     public async Task<DirectoryResult> ReadAsync(DirectoryQuery query, CancellationToken cancellationToken = default)
     {
+        // SQLite executes reads synchronously. Let the caller render while this operation runs.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         await db.Database.OpenConnectionAsync(cancellationToken);
         // SQLite's default transaction reserves the writer slot even for a SELECT.
@@ -28,10 +38,7 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
         AppDbContext db, DirectoryQuery query, CancellationToken cancellationToken)
     {
         var candidates = await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken);
-        var skills = await db.Skills.Where(skill => skill.TeamMembers.Any())
-            .OrderBy(skill => skill.Name)
-            .Select(skill => skill.DisplayName)
-            .ToListAsync(cancellationToken);
+        var skills = await ActiveSkillNames(db).ToListAsync(cancellationToken);
         var page = query.SelectPage(candidates, skills);
         if (page.Members.Count == 0)
         {
