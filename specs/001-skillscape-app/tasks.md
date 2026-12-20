@@ -57,7 +57,8 @@ the T014 CLI command. Enable startup migration after T014.
 **Checkpoint**: Run the [local verification steps](quickstart.md#run-locally).
 The host applies `InitialCreate` to a fresh SQLite file, preserves data on restart
 and serves the interactive MudBlazor shell. Task checks record local verification.
-Hosted CI and peer approval remain merge requirements.
+Follow the [development workflow](../../.specify/memory/constitution.md#development-workflow)
+for hosted CI and author review before merging.
 
 ---
 
@@ -91,8 +92,8 @@ the [directory design](plan.md#team-directory-t018t029) and [route contract](con
 **Local checkpoint** — The [sample walkthrough](quickstart.md#try-the-sample-directory)
 covers active members, duplicate names, skill ranking and combined filters.
 Tests also cover empty and error states, paging and archive visibility.
-These task checks record local verification. Hosted CI and peer approval
-remain merge requirements.
+These task checks record local verification. Hosted CI and author review
+remain required before merge.
 
 ---
 

@@ -127,8 +127,12 @@ such as `Program.cs`, package properties, migrations, and task lists need an own
 Before review, inspect the entire diff, run appropriate verification, update relevant
 documentation, and list any checks that could not run. The
 [PR template](../.github/pull_request_template.md) captures spec linkage,
-constitution compliance, and evidence. Required CI checks and peer approval remain
-merge gates even when an agent has reviewed the work.
+constitution compliance, and evidence.
+
+Under the [development workflow](../.specify/memory/constitution.md#development-workflow),
+authors may merge their own PRs once CI passes on the latest commit and they
+have reviewed the final diff, verification results and Constitution Check.
+Peer review is optional.
 
 Maintain these instructions when scaffolding, commands, architecture, or policy
 changes. Keep project facts in `AGENTS.md`, longer procedures here, and tool-specific

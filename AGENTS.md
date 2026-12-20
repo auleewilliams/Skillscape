@@ -94,11 +94,12 @@ without evidence. Treat performance figures in the plan as targets until measure
   workflow guide is unresolved. This setup does not grant deployment permission.
 - Do not disable safeguards, rewrite history, reset a database, publish, or send
   external messages without authorization covering that action.
-- Feature work belongs on a spec-linked branch, not directly on `main`. The
-  constitution requires peer approval before merge and prohibits self-merges.
+- Keep feature work on a spec-linked branch and use a pull request to merge into
+  `main`. Authors may merge their own PRs under the constitution's
+  [development workflow](.specify/memory/constitution.md#development-workflow).
+  Peer review is optional.
 - If multiple agents are used, give each a bounded scope and clear file ownership;
-  coordinate changes to shared files and verify the combined result. An agent
-  handoff or automated review does not replace required peer approval.
+  coordinate changes to shared files and verify the combined result.
 
 ## Code Review Rules
 

@@ -34,5 +34,5 @@
 
 ## Merge gates
 
-- [ ] Required CI checks passed (identify missing CI explicitly).
-- [ ] A peer approved the change; no self-merge.
+- [ ] All CI checks passed on the latest commit.
+- [ ] The author reviewed the final diff, verification results and Constitution Check.
