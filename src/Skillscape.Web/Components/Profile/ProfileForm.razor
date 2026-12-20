@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject TeamMemberService Members
+@inject DirectoryUpdates Updates
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
@@ -184,6 +185,7 @@
             var saved = Member is null
                 ? await Members.AddMemberAsync(_name, _role, _department, skills, _lifetime.Token)
                 : await Members.UpdateMemberAsync(Member.Id, Member.UpdatedAt, _name, _role, _department, skills, _lifetime.Token);
+            Updates.NotifySaved(saved.Id);
             if (!_lifetime.IsCancellationRequested)
             {
                 Navigation.NavigateTo($"/member/{saved.Id}");

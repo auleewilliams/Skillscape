@@ -8,6 +8,7 @@ using Skillscape.Core.Entities;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 using Skillscape.Core.Services;
+using Skillscape.Web.Components.Directory;
 
 namespace Skillscape.Web.Tests.Pages;
 
@@ -16,6 +17,7 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
 {
     private protected readonly Mock<IMemberProfileStore> Profiles = new(MockBehavior.Strict);
     private protected readonly Mock<ISkillCatalog> Catalog = new(MockBehavior.Strict);
+    private protected readonly Mock<ITeamDirectoryReader> Reader = new(MockBehavior.Strict);
     private protected readonly IRenderedComponent<MudSnackbarProvider> Notifications;
     private protected readonly IRenderedComponent<MudPopoverProvider> Popovers;
     private protected TeamMember? Current;
@@ -37,9 +39,10 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
                 Skills.Where(s => s.Name.StartsWith(prefix, StringComparison.Ordinal)).Take(limit).ToArray());
 
         Services.AddMudServices();
+        Services.AddSingleton<DirectoryUpdates>();
         Services.AddSingleton(Profiles.Object);
         Services.AddSingleton(Catalog.Object);
-        Services.AddSingleton(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict));
+        Services.AddSingleton(Reader.Object);
         Services.AddScoped<TeamMemberService>();
         Services.AddScoped<SkillService>();
         JSInterop.Mode = JSRuntimeMode.Loose;

@@ -4,6 +4,8 @@ using MudBlazor;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Models;
+using Skillscape.Tests;
+using Skillscape.Web.Components.Directory;
 using Skillscape.Web.Components.Skills;
 using Skillscape.Web.Pages;
 
@@ -12,6 +14,34 @@ namespace Skillscape.Web.Tests.Pages;
 /// <summary>Registration through the rendered form, including catalog suggestions and free text.</summary>
 public sealed class AddMemberTests : ProfileFormTestContext
 {
+    /// <summary>Other viewers should see committed changes without losing their directory filters.</summary>
+    [Fact]
+    public async Task An_open_directory_reflects_registration_and_skill_removal_without_refreshing()
+    {
+        var other = new TeamMember("Other");
+        Reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DirectoryQuery query, CancellationToken _) =>
+                DirectorySamples.Execute(query, Saved is null ? [other] : [other, Saved]));
+        var directory = Render<TeamDirectory>();
+        await ClickAsync(directory, "Technical");
+        Assert.Empty(directory.FindComponents<MemberCard>());
+
+        var registration = Render<AddMember>();
+        await EnterAsync(registration, "Name", "Casey");
+        await EnterAsync(registration, "Skill name", "SQL");
+        Assert.Empty(directory.FindComponents<MemberCard>());
+        await ClickAsync(registration, "Save");
+        directory.WaitForAssertion(() => Assert.Contains("Casey", Assert.Single(directory.FindComponents<MemberCard>()).Markup));
+
+        Current = Assert.IsType<TeamMember>(Saved);
+        var edit = Render<EditProfile>(p => p.Add(e => e.Id, Current.Id));
+        await edit.InvokeAsync(() => edit.Find("button[aria-label='Remove SQL']").ClickAsync(new()));
+        Assert.Single(directory.FindComponents<MemberCard>());
+        await ClickAsync(edit, "Save");
+        directory.WaitForAssertion(() => Assert.Contains("No members match your search", directory.Markup));
+        Assert.Empty(directory.FindComponents<MemberCard>());
+    }
+
     /// <summary>Invalid names do not persist a blank member or remove the initial skill row.</summary>
     [Fact]
     public async Task Name_is_required_and_cancel_returns_to_the_directory()
