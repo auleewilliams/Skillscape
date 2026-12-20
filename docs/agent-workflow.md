@@ -101,11 +101,14 @@ quietly encode a new requirement in application code. Independent work can proce
 
 | Topic | Evidence | Required handling |
 | --- | --- | --- |
-| Authentication and personal data | The constitution requires authentication/authorization and encryption of sensitive data. The spec and research intentionally omit authentication; the plan labels this a note. | Obtain a project decision and use the constitution's amendment process if changing policy. The plan's note is not an exemption. Do not deploy or expose the unauthenticated design in the meantime. |
-| Core persistence dependencies | The plan keeps Core independent and Data dependent on Core, but T023 injects Data's `AppDbContext` into a service in Core; research recommends direct injection. | Reconcile service placement and persistence interfaces without creating a Core/Data dependency cycle. Document the chosen design before coding it. |
-| Member IDs | The data model and tasks use `Guid`; the route contract describes integer IDs. | Align the contract and implementation plan before implementing routes. Do not mix identifier types. |
-| Archive metadata and restoration | Research mentions `ArchivedAt` and restoration; the data model has no `ArchivedAt` and explicitly defines no restore workflow. | Do not add restoration or fields from research alone; reconcile scope with the spec and model. |
-| EF lifetime | Research assumes a circuit-scoped `DbContext` provides safe per-user access. | Verify current Blazor/EF guidance and define context ownership and concurrent-operation handling before implementing data access. |
+| Authentication and personal data | The constitution requires authentication, authorization and encryption. FR-002 proposes unauthenticated access. | Obtain a project decision and use the constitution's amendment process if changing policy. Keep the app local and synthetic in the meantime. |
+
+The [foundation design](../specs/001-skillscape-app/plan.md#application-foundation)
+resolves the earlier conflicts over member IDs, persistence boundaries and
+context lifetime. Both member routes and the model use `Guid`. Keep EF in Data
+and the Web composition root. Use a factory-created context for each operation.
+The initial archive model retains assignments and has no restore workflow.
+T056 reserves `ArchivedAt` for a later migration.
 
 ## Handoffs and reviews
 

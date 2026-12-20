@@ -31,35 +31,38 @@ performance against the target dataset.
 
 ---
 
-## SQLite Migrations Approach
+## SQLite migrations and lifetime
 
-**Decision**: EF Core Migrations (`dotnet ef migrations add`)  
-**Rationale**: EF Core Migrations is already part of the stack, keeps schema changes version-controlled alongside the model, and supports `Database.MigrateAsync()` for automatic migration on startup — a good fit for a lightweight internal app with no DBA. The migration history table provides an audit trail of schema changes.  
-**Alternatives considered**: FluentMigrator adds a second migration abstraction that duplicates EF Core functionality; only justified when targeting multiple database engines. Manual SQL scripts require discipline to keep in sync with the EF model and offer no advantage here.
+Use the EF Core 10 CLI and [migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying)
+for the schema. Local startup calls `MigrateAsync` before serving requests.
+Do not mix `EnsureCreated` with migrations on an application database.
+Revisit the deployment strategy when authentication and data protection are decided.
 
----
+A Blazor Server DI scope lasts for a circuit. Components can overlap operations
+in that scope, and a shared context cannot safely run them concurrently.
+Follow [Microsoft's Blazor EF guidance](https://learn.microsoft.com/en-us/aspnet/core/blazor/blazor-ef-core?view=aspnetcore-10.0)
+and use `AddDbContextFactory`. Use `await using` with `CreateDbContextAsync` for
+each operation. Keep a single unit of work together and await all work before
+disposing it. No context, tracked query or lazy-loading proxy crosses into Core
+or the UI.
 
-## Autocomplete / Typeahead Pattern in Blazor Server
+## Skill matching and autocomplete
 
-**Decision**: Server-side filtered query via `MudAutocomplete` `SearchFunc`  
-**Rationale**: `MudAutocomplete` accepts an async `SearchFunc<string>` that fires on each keystroke with a configurable debounce. Because the app runs Blazor Server, the callback executes directly against EF Core with no HTTP round-trip overhead beyond the existing SignalR channel. A query such as `WHERE NormalisedName LIKE @prefix` against an indexed column returns results fast enough that client-side caching is unnecessary.  
-**Alternatives considered**: Loading all skill names into the browser on page load and filtering client-side is simpler but does not scale cleanly and bypasses the normalisation layer on the server. A custom JS interop typeahead adds complexity with no benefit inside Blazor Server.
+Trim the first spelling into `Skill.DisplayName`. Store its invariant lowercase
+form in `Skill.Name` under a unique index. This keeps the [data model](data-model.md)
+and autocomplete queries on one matching key. The earlier shadow-column proposal
+would have duplicated that key. Use the same normalization for future lookups.
+T037 will implement lookup and reuse. T040 will connect the asynchronous
+autocomplete component to that service.
 
----
+## Archive visibility
 
-## Skill Name Normalisation Strategy
-
-**Decision**: Trim whitespace, lowercase, and store a `NormalisedName` shadow column on `Skill`  
-**Rationale**: User-entered skill names are trimmed and lowercased before comparison to detect duplicates (e.g. "c#", "C#", " C# " all resolve to the same record). The original casing supplied first is stored as `DisplayName`; subsequent matches reuse the existing record. A unique index on `NormalisedName` enforces deduplication at the database level.  
-**Alternatives considered**: Case-insensitive collation on the `Name` column alone is SQLite-collation-dependent and unreliable for non-ASCII characters. Fuzzy/phonetic matching (e.g. Levenshtein) was considered but adds complexity and false-positive risk — exact normalised match is sufficient for skill names.
-
----
-
-## Archive Pattern for Team Members
-
-**Decision**: Soft-delete with `IsArchived` boolean flag on `TeamMember`  
-**Rationale**: Archiving hides a team member from the directory and search results while retaining their skill data for historical reporting. A single `IsArchived` flag is the lowest-complexity approach: all queries add a `WHERE IsArchived = 0` filter (enforced via a global query filter in EF Core), and restoring a member is a single field update. An `ArchivedAt` timestamp is added for audit purposes.  
-**Alternatives considered**: A separate `ArchivedTeamMembers` table requires data movement on archive/restore and complicates queries that need to span both sets. Hard-delete destroys skill history, which is explicitly out of scope.
+An archived member retains assignments and changes `IsArchived` and `UpdatedAt`.
+Apply [matching query filters](https://learn.microsoft.com/en-us/ef/core/querying/filters#query-filters-and-required-navigations)
+to members and their assignments. This keeps a direct query of the join table
+consistent with a query that includes the required member. The catalog remains
+shared. The initial schema has no archive timestamp or restore workflow. T056
+reserves an archive timestamp for a later migration.
 
 ---
 
@@ -71,19 +74,20 @@ performance against the target dataset.
 
 ---
 
-## Repository Pattern vs Direct DbContext Injection
+## Persistence boundary
 
-**Decision**: Direct `DbContext` injection into Blazor service classes (no Repository pattern)  
-**Rationale**: EF Core's `DbContext` already implements the Unit of Work and Repository patterns internally. Adding a repository layer duplicates abstractions, increases boilerplate, and provides no practical benefit for a single-database app of this scale. Blazor Server's scoped `DbContext` lifetime (one per circuit) ensures safe per-user data access. Services are thin wrappers that handle business logic (normalisation, archiving) and delegate persistence directly to `AppDbContext`.  
-**Alternatives considered**: A generic `IRepository<T>` layer is common in enterprise codebases targeting multiple data sources or requiring extensive mocking. Neither condition applies here — EF Core's in-memory provider or SQLite in-memory mode is sufficient for testing without a repository abstraction.
+Application services in Core will depend on use-case-specific interfaces in
+Core. Their implementations in Data own EF queries and use the context factory.
+Direct injection of Data's `AppDbContext` into Core would create a dependency
+cycle. A generic repository is unnecessary.
 
----
+## Access and personal data
 
-## No Authentication
-
-**Decision**: Authentication is intentionally omitted  
-**Rationale**: Skillscape is an internal intranet tool accessible only within the corporate network. All team members are trusted to self-manage their own profiles; there is no sensitive data (no PII beyond name and skills) and no role-based access control requirement. Omitting authentication eliminates identity provider dependencies, reduces infrastructure complexity, and removes onboarding friction.  
-**Alternatives considered**: Windows Authentication (negotiate/Kerberos) was evaluated as a zero-friction option for corporate environments but adds IIS/Kesteros configuration complexity and was deemed unnecessary given the low-sensitivity data. ASP.NET Core Identity was ruled out as it introduces a user-management surface that duplicates HR system data without adding value.
+FR-002 proposes access without a login. That conflicts with the
+[constitution](../../.specify/memory/constitution.md#security--data-standards).
+The team must decide the authentication, authorization and encryption approach
+before any deployment or use of real personnel data. The foundation uses only
+local development and synthetic tests. No policy exception is implied.
 
 ---
 

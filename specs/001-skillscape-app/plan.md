@@ -5,7 +5,7 @@
 
 ## Summary
 
-Build a browser-based internal web application that replaces a team skills Excel spreadsheet. Team members self-register, maintain their own skill profiles (technical and domain/application knowledge), and the full team's skills are immediately browsable and searchable by anyone with access. No authentication is required. Built with ASP.NET Core 10 + Blazor Server + SQLite via Entity Framework Core.
+Build a browser-based internal web application that replaces a team skills Excel spreadsheet. Team members self-register, maintain their own skill profiles (technical and domain/application knowledge), and the full team's skills are immediately browsable and searchable by anyone with access. The specification proposes open access. Authentication and protection of personal data remain unresolved under the constitution. Limit the foundation to local development with synthetic data.
 
 ## Technical Context
 
@@ -27,13 +27,33 @@ Build a browser-based internal web application that replaces a team skills Excel
 | Principle | Status | Notes |
 |-----------|--------|-------|
 | I — Code Quality | PASS | XML docs on all domain types and public services; proficiency/category as enums (no magic strings); SRP enforced via layered architecture |
-| II — TDD (NON-NEGOTIABLE) | PASS | xUnit + bUnit; Red-Green-Refactor enforced; 80% coverage target for Domain and Application layers; integration tests for EF Core repositories |
-| III — UX Consistency | PASS | MudBlazor provides unified design system with built-in WCAG 2.1 AA accessibility; no bespoke one-off components unless documented |
-| IV — Performance | PASS | EF Core with indexed SQLite queries; autocomplete uses server-side filtered queries; 200ms p95 target met by design at this scale |
+| II — TDD (NON-NEGOTIABLE) | Verify | Write tests first. Require 80% coverage for business logic and SQLite integration tests for persistence. Hosted CI remains a merge gate. |
+| III — UX Consistency | Verify | Use MudBlazor. Check semantics and keyboard access as components are introduced. T061 covers the full accessibility review. |
+| IV — Performance | Target | The figures above are targets. T062 covers query profiling with directory data. |
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
-| Security & Data | NOTE | Authentication intentionally omitted per spec (replacing zero-security Excel sheet); input validation MUST be enforced at Blazor form boundary and service layer; no secrets in source control |
+| Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
-**Complexity Tracking**: No constitution violations requiring justification.
+## Application foundation
+
+- Use client-generated `Guid` identifiers for members and skills, including
+  [member routes](contracts/ui-routes.md). Use the [data model](data-model.md)
+  for lengths, enum values, key order and deletion rules. Only `Skill.Name`
+  is unique among names. The member name index allows duplicates.
+- Core validates entity input and owns the application interfaces. Future
+  application services consume focused persistence interfaces defined in Core.
+  Data implements them with EF Core. Web composes the dependencies.
+- Web registers `IDbContextFactory<AppDbContext>` with SQLite. Each operation
+  creates and asynchronously disposes its own context, awaits its queries and
+  materializes results before returning. Never hold a context in a component
+  or circuit-scoped service. Overlapping operations use different contexts.
+- Register the factory and configure `DefaultConnection` before generating
+  `InitialCreate` so EF tooling can use the Web startup project. The host
+  applies migrations once at startup with a separate, short-lived context
+  before accepting requests. The default relative SQLite path is resolved
+  from the Web content root. Tests override it with isolated databases.
+- Keep the local landing page until T028. The app bar and navigation link
+  only to implemented routes. The MudBlazor providers and router share the
+  interactive server render mode in `App.razor`.
 
 ## Project Structure
 

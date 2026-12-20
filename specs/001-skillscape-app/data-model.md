@@ -2,7 +2,7 @@
 
 **Project:** Skillscape  
 **Stack:** ASP.NET Core 10, Blazor Server, Entity Framework Core 10 + SQLite  
-**Last updated:** 2025-07-11
+**Last updated:** 2026-12-20
 
 ---
 
@@ -16,10 +16,10 @@ The data model consists of three entities: `TeamMember`, `Skill`, and `TeamMembe
 
 ### SkillCategory
 
-| Value | Description |
-|---|---|
-| `Technical` | Engineering, programming, tooling, infrastructure, etc. |
-| `DomainKnowledge` | Business process or application knowledge (e.g. SAP, Salesforce) |
+| Value | Ordinal | Description |
+|---|---|---|
+| `Technical` | 1 | Engineering, programming, tooling, infrastructure, etc. |
+| `DomainKnowledge` | 2 | Business process or application knowledge (e.g. SAP, Salesforce) |
 
 ### Proficiency
 
@@ -54,7 +54,7 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
 - `Name` must be non-empty and non-whitespace after trimming.
 - `Role` and `Department` are informational only; uniqueness is not enforced — the application relies on the combination of name, role, and department to distinguish people visually.
 - Archived members are excluded from the directory and from skill-search results by default. Their `TeamMemberSkill` records are retained.
-- Archiving does not cascade-delete skills; it only sets `IsArchived = true`.
+- Archiving sets `IsArchived = true` and updates `UpdatedAt`. Application code archives members. The physical cascade rule applies only to a database delete.
 
 ---
 
@@ -65,17 +65,17 @@ A named capability or knowledge area. The catalog is global and shared across al
 | Field | Type | Constraints / Notes |
 |---|---|---|
 | `Id` | `Guid` | PK, generated on create |
-| `Name` | `string` | Required, max 200 chars — normalised (trimmed, lower-cased) for deduplication and matching |
-| `DisplayName` | `string` | Required, max 200 chars — original casing as first entered; shown in the UI |
+| `Name` | `string` | Required, max 200 chars — normalised (trimmed, invariant lower-case) for deduplication and matching |
+| `DisplayName` | `string` | Required, max 200 chars — trimmed original casing as first entered; shown in the UI |
 | `Category` | `SkillCategory` | Required enum |
 | `BusinessApplication` | `string?` | Optional, max 200 chars — relevant only when `Category = DomainKnowledge` (e.g. `"SAP"`, `"Salesforce"`) |
 | `CreatedAt` | `DateTimeOffset` | Set on insert, never modified |
 
 **Business rules**
 
-- `Name` is stored in normalised form (trimmed, lower-case). All skill-name lookups use this field to prevent duplicate entries differing only by case or surrounding whitespace (FR-009).
+- `Name` is stored in normalised form (trimmed, lower-case). All skill-name lookups use this field to prevent duplicate entries differing only by case or surrounding whitespace (FR-010).
 - `DisplayName` preserves the casing from the first entry and is the value shown throughout the UI.
-- `BusinessApplication` has no defined meaning when `Category = Technical`; it should be left null in that case.
+- `BusinessApplication` has no defined meaning when `Category = Technical`; leave it null in that case. Reject a nonblank application on a technical skill.
 - Skills are never hard-deleted once any team member has used them (`TeamMemberSkill` references are restricted on delete).
 
 ---
@@ -93,7 +93,7 @@ The assignment of a skill to a team member, enriched with a proficiency level. T
 
 **Business rules**
 
-- The composite primary key `(TeamMemberId, SkillId)` enforces that a team member cannot be assigned the same skill twice (FR-008).
+- The composite primary key `(TeamMemberId, SkillId)` enforces that a team member cannot be assigned the same skill twice (FR-009).
 - `Proficiency` must be one of the three defined enum values; it may be updated by the team member at any time.
 - Deleting a `TeamMember` cascades to all their `TeamMemberSkill` rows.
 - Deleting a `Skill` is restricted while any `TeamMemberSkill` row references it.
@@ -118,12 +118,12 @@ TeamMember  1 ──< TeamMemberSkill >── 1  Skill
 
 | Rule | Source | Detail |
 |---|---|---|
-| Duplicate skill per member | FR-008 | The composite PK `(TeamMemberId, SkillId)` prevents inserting the same skill twice for a member. The application should surface a meaningful error rather than expose the constraint violation directly. |
-| Case-insensitive skill matching | FR-009 | Before creating a new `Skill`, the application normalises the input (trim, lower-case) and queries `Skill.Name`. If a match exists, the existing skill is reused; no new row is inserted. |
-| Search ordering by proficiency | FR-010 | Skill-search results must be ordered by `Proficiency` descending (`Expert` first, then `Intermediate`, then `Beginner`). Use the `Proficiency` ordinal value for the `ORDER BY` clause. |
+| Duplicate skill per member | FR-009 | The composite PK `(TeamMemberId, SkillId)` prevents inserting the same skill twice for a member. The application should surface a meaningful error rather than expose the constraint violation directly. |
+| Case-insensitive skill matching | FR-010 | Before creating a new `Skill`, the application normalises the input (trim, lower-case) and queries `Skill.Name`. If a match exists, the existing skill is reused; no new row is inserted. |
+| Search ordering by proficiency | FR-012 | Skill-search results must be ordered by `Proficiency` descending (`Expert` first, then `Intermediate`, then `Beginner`). Use the `Proficiency` ordinal value for the `ORDER BY` clause. |
 | `TeamMember.Name` non-empty | — | Must be non-empty and non-whitespace after trimming. Enforced at the application layer before EF Core persists the record. |
 | `Skill.Name` / `Skill.DisplayName` non-empty | — | Both fields must be non-empty and non-whitespace after trimming. `DisplayName` is set from the raw user input; `Name` is its normalised form. |
-| Archived member visibility | — | Queries for the member directory and skill-search results must filter `IsArchived = false` unless the caller explicitly opts in to see archived members. |
+| Archived member visibility | — | Queries for members and assignments must filter `IsArchived = false` unless the caller explicitly opts in to see archived members. |
 
 ---
 
@@ -133,14 +133,21 @@ TeamMember  1 ──< TeamMemberSkill >── 1  Skill
 |---|---|---|---|
 | `IX_TeamMember_Name` | `TeamMember` | `Name` | Name search and sorting in the directory |
 | `IX_TeamMember_IsArchived` | `TeamMember` | `IsArchived` | Efficient filtering of active vs. archived members |
-| `IX_Skill_Name` | `Skill` | `Name` (normalised) | Autocomplete lookups and deduplication checks (FR-009) |
+| `IX_Skill_Name` | `Skill` | `Name` (normalised, unique) | Autocomplete lookups and deduplication checks (FR-010) |
 | `IX_Skill_Category` | `Skill` | `Category` | Filtering skills by category |
 | `IX_TeamMemberSkill_SkillId` | `TeamMemberSkill` | `SkillId` | "Who knows this skill?" queries — traversal from skill to members |
-| `IX_TeamMemberSkill_Proficiency` | `TeamMemberSkill` | `Proficiency` | Proficiency-ordered search results (FR-010) |
+| `IX_TeamMemberSkill_Proficiency` | `TeamMemberSkill` | `Proficiency` | Proficiency-ordered search results (FR-012) |
 
-> The composite PK `(TeamMemberId, SkillId)` on `TeamMemberSkill` implicitly creates a clustered index covering `TeamMemberId`-first lookups (all skills for a given member).
+> The composite PK `(TeamMemberId, SkillId)` on `TeamMemberSkill` also indexes `TeamMemberId`-first lookups (all skills for a given member).
 
 ---
+
+SQLite uses singular table names and integer enum values. Core validates trimmed
+input before persistence, including the 200-character limit. SQLite constraints
+backstop required text, lengths, valid enum values and the category restriction
+on business applications. The application creates IDs and UTC timestamps.
+The initial schema uses `IsArchived` and `UpdatedAt`. T056 adds `ArchivedAt`
+in a separate, later migration.
 
 ## State Transitions
 

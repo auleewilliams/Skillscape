@@ -35,7 +35,11 @@ covers the solution, shared build settings and NuGet packages. The
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: Domain entities, enums, database context, migrations and app bootstrap — MUST be complete before any user story work begins.
+[02 - Application Foundation](https://github.com/auleewilliams/Skillscape/milestone/3)
+covers the domain model, SQLite database and MudBlazor shell. Follow the
+[foundation decisions](plan.md#application-foundation) and test each
+change first. Configure T016 and the factory portion of T015 before running
+the T014 CLI command. Enable startup migration after T014.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
@@ -44,9 +48,9 @@ covers the solution, shared build settings and NuGet packages. The
 - [ ] T010 [P] Create `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`: Id (Guid), Name (string, required), Role (string?), Department (string?), IsArchived (bool, default false), CreatedAt (DateTimeOffset), UpdatedAt (DateTimeOffset), Skills (ICollection<TeamMemberSkill>); add XML doc comments
 - [ ] T011 [P] Create `Skill` entity in `src/Skillscape.Core/Entities/Skill.cs`: Id (Guid), Name (string, normalised), DisplayName (string), Category (SkillCategory), BusinessApplication (string?), CreatedAt (DateTimeOffset), TeamMembers (ICollection<TeamMemberSkill>); add XML doc comments
 - [ ] T012 Create `TeamMemberSkill` join entity in `src/Skillscape.Core/Entities/TeamMemberSkill.cs`: TeamMemberId (Guid, FK), SkillId (Guid, FK), Proficiency (Proficiency), LastUpdatedAt (DateTimeOffset), navigation properties; add XML doc comments
-- [ ] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, EF Core global query filter `IsArchived == false` on TeamMember, all six indexes from data-model.md, cascade/restrict delete rules
+- [ ] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, matching global filters for active members and their assignments, all six indexes from data-model.md, cascade/restrict delete rules
 - [ ] T014 Add initial EF Core migration: `dotnet ef migrations add InitialCreate --project src/Skillscape.Data --startup-project src/Skillscape.Web`; verify generated migration matches data-model.md schema
-- [ ] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `AppDbContext` with SQLite connection string from `appsettings.json`, call `db.Database.MigrateAsync()` on startup, register `MudBlazor` services, register application services (to be added per phase)
+- [ ] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `IDbContextFactory<AppDbContext>` with SQLite configuration from `appsettings.json`, call `db.Database.MigrateAsync()` on a dedicated startup context, register `MudBlazor` services, register application services (to be added per phase)
 - [ ] T016 Create `appsettings.json` connection string in `src/Skillscape.Web/appsettings.json`: `"ConnectionStrings": { "DefaultConnection": "Data Source=skillscape.db" }`
 - [ ] T017 Create `MainLayout.razor` in `src/Skillscape.Web/Components/Layout/MainLayout.razor`: MudBlazor `MudLayout` shell with `MudAppBar` (app title "Skillscape"), `MudNavMenu`, and `MudMainContent`; wire up `MudThemeProvider`, `MudDialogProvider`, `MudSnackbarProvider` in `App.razor`
 
@@ -70,7 +74,7 @@ covers the solution, shared build settings and NuGet packages. The
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` with direct `AppDbContext` injection; add XML doc comments
+- [ ] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` through a Core-defined persistence interface implemented in Data using a context per operation; add XML doc comments
 - [ ] T024 [US1] Register `TeamMemberService` as scoped in `src/Skillscape.Web/Program.cs`
 - [ ] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
 - [ ] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
@@ -231,7 +235,7 @@ T027 — MemberCard.razor
 2. Complete Phase 2: Foundational
 3. Complete Phase 3: User Story 1 (directory browse)
 4. **STOP and VALIDATE**: demo the searchable directory with seeded data
-5. Deploy / share for feedback before building edit flows
+5. Keep demos local and synthetic until authentication and data protection are resolved and deployment is authorized.
 
 ### Incremental Delivery
 

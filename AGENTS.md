@@ -40,17 +40,17 @@ The source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
   not reference Data, EF Core, Blazor, or other infrastructure.
 - Data owns EF Core mappings, migrations, and persistence implementations; it may
   depend on Core. Web owns UI and dependency-injection composition.
-- Follow inward dependencies. Some current tasks incorrectly inject Data's
-  `AppDbContext` into Core; reconcile those tasks before implementing them.
+- Follow inward dependencies. Define application persistence interfaces in Core
+  and implement them in Data. Keep `AppDbContext` out of Core.
 - Use NuGet Central Package Management. Define versions in
   `Directory.Packages.props` and omit them from `PackageReference` elements.
 - Use nullable reference types, meaningful names, focused classes, enums for
   category/proficiency, and XML documentation for public APIs and domain types.
 - Use MudBlazor and consistent accessible interactions. Include loading, empty,
   validation, not-found, and recoverable error states where applicable.
-- Keep database operations asynchronous. Choose and document a safe DbContext
-  lifetime for Blazor before implementing persistence; do not assume that a
-  circuit-scoped context is safe for overlapping operations.
+- Keep database operations asynchronous. Use `IDbContextFactory<AppDbContext>`
+  to create and dispose a context per operation. Never share a context across
+  concurrent operations or a Blazor circuit.
 
 ## Domain rules to preserve
 

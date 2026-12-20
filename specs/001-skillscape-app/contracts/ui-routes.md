@@ -15,6 +15,18 @@
        └── → /member/{id}/edit  (Edit Profile)
 ```
 
+**Member identifiers**
+
+`{id}` in every member route is the `TeamMember.Id` `Guid` defined in the
+[data model](../data-model.md), rendered in its standard hyphenated form, for example
+`/member/3f2504e0-4f89-11d3-9a0c-0305e82c3301` and
+`/member/3f2504e0-4f89-11d3-9a0c-0305e82c3301/edit`. Page directives use the `guid`
+route constraint (`@page "/member/{Id:guid}"`, `@page "/member/{Id:guid}/edit"`), so
+the literal `/member/new` never matches the profile route. A value that is not a
+valid `Guid` matches no member route and falls through to the application's
+not-found handling; a well-formed `Guid` with no matching member shows the page's
+"Member not found" state.
+
 **Breadcrumbs / Back Links**
 
 | Current Page       | Breadcrumb / Back Link         |
@@ -96,7 +108,7 @@ Register a new team member. Captures name and an initial set of skills. On succe
 Read-only view of a single team member's full skill profile.
 
 **Route Parameter:**
-- `{id}` — integer primary key of the `TeamMember` record
+- `{id}` — `Guid` primary key of the `TeamMember` record (see [data model](../data-model.md)); constrained as `{id:guid}`
 
 **Data Required:**
 - `TeamMember` record matching `id`
@@ -128,7 +140,7 @@ Read-only view of a single team member's full skill profile.
 Edit an existing team member's profile — add new skills, remove existing skills, or update skill details.
 
 **Route Parameter:**
-- `{id}` — integer primary key of the `TeamMember` record
+- `{id}` — `Guid` primary key of the `TeamMember` record (see [data model](../data-model.md)); constrained as `{id:guid}`
 
 **Data Required:**
 - `TeamMember` record matching `id` (pre-populates the form)
