@@ -6,5 +6,5 @@ namespace Skillscape.Core.Interfaces;
 public interface ITeamDirectoryReader
 {
     /// <summary>Materializes a consistent snapshot of the active directory for one operation.</summary>
-    Task<IReadOnlyList<DirectoryMember>> ReadAsync(CancellationToken cancellationToken = default);
+    Task<DirectoryResult> ReadAsync(DirectoryQuery query, CancellationToken cancellationToken = default);
 }

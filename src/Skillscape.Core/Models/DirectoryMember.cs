@@ -16,11 +16,12 @@ public sealed record DirectoryMember(
     string Name,
     string? Role,
     string? Department,
-    IReadOnlyList<DirectorySkill> Skills,
-    bool IsArchived = false);
+    IReadOnlyList<DirectorySkill> Skills);
 
 /// <summary>Matching cards, available skill names and the active count before filtering.</summary>
 public sealed record DirectoryResult(
     IReadOnlyList<DirectoryMember> Members,
     IReadOnlyList<string> SkillNames,
-    int ActiveCount);
+    int ActiveCount,
+    int MatchCount,
+    int Page);

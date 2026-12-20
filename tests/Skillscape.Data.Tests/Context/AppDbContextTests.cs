@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
+using Skillscape.Core.Services;
 using Skillscape.Data.Context;
 using Skillscape.Data.Repositories;
 
@@ -41,9 +42,9 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
         var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_db.Database.GetDbConnection()).Options);
-        var reader = new TeamDirectoryReader(factory);
+        var service = new TeamMemberService(new TeamDirectoryReader(factory));
 
-        var result = await reader.ReadAsync();
+        var result = await service.GetActiveMembersAsync();
 
         Assert.Equal(2, result.Count);
         Assert.Empty(Assert.Single(result, m => m.Id == other.Id).Skills);
@@ -59,8 +60,45 @@ public sealed class AppDbContextTests : IAsyncLifetime
 
         member.Archive();
         await _db.SaveChangesAsync();
-        Assert.Equal(other.Id, Assert.Single(await reader.ReadAsync()).Id);
+        Assert.Equal(other.Id, Assert.Single(await service.GetActiveMembersAsync()).Id);
         Assert.Equal(3, await _db.TeamMemberSkills.IgnoreQueryFilters().CountAsync());
+    }
+
+    /// <summary>Rank and filter across the directory before loading the page's member details.</summary>
+    [Fact]
+    public async Task Directory_ranks_all_candidates_before_paging_and_filters_card_details()
+    {
+        var sql = new Skill("SQL", SkillCategory.Technical);
+        var payroll = new Skill("Payroll", SkillCategory.DomainKnowledge);
+        var members = new[] { new TeamMember("Alex"), new TeamMember("Blair"), new TeamMember("Zoë") };
+        for (var i = 0; i < members.Length; i++)
+        {
+            members[i].AssignSkill(sql, (Proficiency)(i + 1));
+            members[i].AssignSkill(payroll, Proficiency.Beginner);
+        }
+        var archived = new TeamMember("Hidden");
+        archived.AssignSkill(new Skill("Hidden skill", SkillCategory.Technical), Proficiency.Expert);
+        archived.Archive();
+        _db.TeamMembers.AddRange(members);
+        _db.TeamMembers.Add(archived);
+        await _db.SaveChangesAsync();
+        var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var service = new TeamMemberService(new TeamDirectoryReader(factory));
+
+        var second = await service.BrowseAsync("sq", SkillCategory.Technical, page: 2, pageSize: 1);
+        Assert.Equal(3, second.ActiveCount);
+        Assert.Equal(3, second.MatchCount);
+        Assert.Equal(["Payroll", "SQL"], second.SkillNames);
+        var member = Assert.Single(second.Members);
+        Assert.Equal("Blair", member.Name);
+        Assert.Equal(Proficiency.Intermediate, Assert.Single(member.Skills).Proficiency);
+        var first = await service.BrowseAsync(" ZOË ", SkillCategory.Technical, " sqL ", pageSize: 1);
+        Assert.Equal("Zoë", Assert.Single(first.Members).Name);
+        Assert.Equal(1, first.MatchCount);
+        Assert.Empty((await service.BrowseAsync("payroll", SkillCategory.Technical)).Members);
+        Assert.Empty((await service.BrowseAsync(category: SkillCategory.DomainKnowledge, skillName: "SQL")).Members);
+        Assert.Equal("Zoë", Assert.Single((await service.BrowseAsync(skillName: "SQL", pageSize: 1)).Members).Name);
     }
 
     private sealed class DirectoryContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>

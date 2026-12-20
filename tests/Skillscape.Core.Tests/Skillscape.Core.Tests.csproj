@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="../DirectorySamples.cs" Link="DirectorySamples.cs" />
   </ItemGroup>
 
   <ItemGroup>

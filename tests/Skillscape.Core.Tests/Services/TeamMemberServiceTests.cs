@@ -1,8 +1,10 @@
 using Moq;
+using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 using Skillscape.Core.Services;
+using static Skillscape.Tests.DirectorySamples;
 
 namespace Skillscape.Core.Tests.Services;
 
@@ -16,10 +18,10 @@ public sealed class TeamMemberServiceTests
     [Fact]
     public async Task GetActiveMembersAsync_orders_by_name_and_excludes_archives()
     {
-        var first = Member("alex", Sql) with { Role = "Analyst" };
-        var second = Member("alex") with { Role = "Engineer" };
+        var first = Member("alex", "Analyst", null, Sql);
+        var second = Member("alex", "Engineer", null);
         var last = Member("Zoe", Payroll);
-        var service = Create(last, second, Member("A") with { IsArchived = true }, first);
+        var service = Create(last, second, Archived("A"), first);
 
         var members = await service.GetActiveMembersAsync();
 
@@ -37,13 +39,13 @@ public sealed class TeamMemberServiceTests
     [InlineData(null, 2)]
     public async Task SearchByNameAsync_matches_only_active_names(string? text, int count)
     {
-        var service = Create(Member("Chloé"), Member("Héloïse 100%", Sql),
-            Member("Héloïse 100%") with { IsArchived = true });
+        var archived = Archived("Héloïse 100%");
+        var service = Create(Member("Chloé"), Member("Héloïse 100%", Sql), archived);
 
         var matches = await service.SearchByNameAsync(text);
 
         Assert.Equal(count, matches.Count);
-        Assert.DoesNotContain(matches, member => member.IsArchived);
+        Assert.DoesNotContain(matches, member => member.Id == archived.Id);
         if (count == 1)
         {
             Assert.Equal("Héloïse 100%", matches[0].Name);
@@ -58,7 +60,7 @@ public sealed class TeamMemberServiceTests
     {
         var mixed = Member("Mixed", Sql, Payroll);
         var service = Create(mixed, Member("Only other", category == SkillCategory.Technical ? Payroll : Sql),
-            Member("None"), Member("Archived", Sql, Payroll) with { IsArchived = true });
+            Member("None"), Archived("Archived", Sql, Payroll));
 
         var result = Assert.Single(await service.FilterByCategoryAsync(category));
 
@@ -76,7 +78,7 @@ public sealed class TeamMemberServiceTests
     {
         var service = Create(Member("A", Sql), Member("Z", Sql with { Proficiency = Proficiency.Expert }),
             Member("B", Sql with { Proficiency = Proficiency.Intermediate }), Member("No skills"),
-            Member("Former", Payroll) with { IsArchived = true });
+            Archived("Former", Payroll));
 
         var result = await service.BrowseAsync(search, skillName: skill);
 
@@ -107,7 +109,7 @@ public sealed class TeamMemberServiceTests
     [Fact]
     public async Task BrowseAsync_distinguishes_empty_and_filtered_results()
     {
-        var empty = await Create(Member("Gone", Sql) with { IsArchived = true }).BrowseAsync();
+        var empty = await Create(Archived("Gone", Sql)).BrowseAsync();
         var unmatched = await Create(Member("Example")).BrowseAsync("no match");
 
         Assert.Empty(empty.Members);
@@ -125,6 +127,21 @@ public sealed class TeamMemberServiceTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.FilterByCategoryAsync((SkillCategory)3));
         await Assert.ThrowsAsync<ArgumentException>(() => service.SearchByNameAsync(new string('x', 201)));
         await Assert.ThrowsAsync<ArgumentException>(() => service.BrowseAsync(skillName: new string('x', 201)));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.BrowseAsync(page: 0));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.BrowseAsync(pageSize: 0));
+    }
+
+    /// <summary>The last page remains reachable when the directory shrinks during browsing.</summary>
+    [Fact]
+    public async Task BrowseAsync_clamps_the_page_after_filtering_and_ranks_name_only_matches_last()
+    {
+        var service = Create(Member("A SQL trainer"), Member("Taylor", Sql), Member("Robin", Payroll));
+
+        var result = await service.BrowseAsync("SQL", page: int.MaxValue, pageSize: 1);
+
+        Assert.Equal(2, result.Page);
+        Assert.Equal(2, result.MatchCount);
+        Assert.Equal("A SQL trainer", Assert.Single(result.Members).Name);
     }
 
     /// <summary>Replacing a query can cancel work at the persistence boundary.</summary>
@@ -133,18 +150,16 @@ public sealed class TeamMemberServiceTests
     {
         using var cancellation = new CancellationTokenSource();
         var reader = new Mock<ITeamDirectoryReader>(MockBehavior.Strict);
-        reader.Setup(r => r.ReadAsync(cancellation.Token)).ReturnsAsync([]);
+        reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token)).ReturnsAsync(new DirectoryResult([], [], 0, 0, 1));
         await new TeamMemberService(reader.Object).BrowseAsync(cancellationToken: cancellation.Token);
-        reader.Verify(r => r.ReadAsync(cancellation.Token), Times.Once);
+        reader.Verify(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token), Times.Once);
     }
 
-    private static DirectoryMember Member(string name, params DirectorySkill[] skills) =>
-        new(Guid.NewGuid(), name, null, null, skills);
-
-    private static TeamMemberService Create(params DirectoryMember[] members)
+    private static TeamMemberService Create(params TeamMember[] members)
     {
         var reader = new Mock<ITeamDirectoryReader>();
-        reader.Setup(r => r.ReadAsync(It.IsAny<CancellationToken>())).ReturnsAsync(members);
+        reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DirectoryQuery query, CancellationToken _) => Execute(query, members));
         return new TeamMemberService(reader.Object);
     }
 }
