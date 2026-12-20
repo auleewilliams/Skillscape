@@ -5,12 +5,13 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-Phases 1–3 (T001–T029) provide the solution, CI workflow, domain model,
-SQLite persistence and a read-only MudBlazor directory at `/`. The Web host
-migrates its configured file at startup. The directory links to a read-only
-entry and a registration notice. Replace those destinations in T050 and
-T043 respectively. Profile management and the dedicated expert finder are
-later work. Check the actual tree at the start of each task.
+Phases 1–4 (T001–T045) provide the solution, CI workflow, domain model,
+SQLite persistence, the MudBlazor directory at `/` and profile management.
+The Web host migrates its configured file at startup. Registration at
+`/member/new` and editing at `/member/{id}/edit` share a form. The current
+directory entry at `/member/{id}` includes Edit Profile. T050 replaces that
+entry with the dedicated profile page. The expert finder and archive action
+are later work. Check the actual tree at the start of each task.
 
 The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
 EF Core 10 with SQLite, and xUnit / bUnit / Moq. Do not introduce a separate SPA,
@@ -66,6 +67,8 @@ The source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
 - Archive members rather than deleting their history. Exclude archived members
   from ordinary directory and search results.
 - Validate at the UI boundary and in application logic before persistence.
+- Save the profile and all assignments together. Check the loaded version
+  before applying edits and preserve the original details of shared skills.
 
 ## Working and verifying
 

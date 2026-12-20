@@ -62,6 +62,7 @@ using their role, department and unique profile link.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
 - Page through 12 members at a time. Announce the new page and move focus to the results when paging. Changing filters returns to the first page without taking focus from the controls.
+- Refresh open directories after a profile save, keeping the viewer's filters and page when available.
 - Click a team member card/row — navigates to `/member/{id}`
 - "Add Team Member" button — navigates to `/member/new`
 
@@ -93,9 +94,10 @@ Register a new team member. Captures name and an initial set of skills. On succe
 
 **Key Interactions:**
 - Name (required), role and department (both optional), each up to 200 characters
-- Start with one skill row. Add or remove rows as needed. A member may have
-  zero skills. Enter a new skill or choose a prefix suggestion from active
-  members. Omit names already in the form from suggestions.
+- Start with one skill row. Each row needs a name. Remove all rows to save
+  a profile without skills. Enter a new skill or choose from up to ten
+  prefix suggestions used by active members. Omit names already in the
+  form from suggestions.
 - Show selected skills as removable chips. Choose proficiency for each skill.
   Choose a category for new skills and optionally specify a business application
   for Domain Knowledge. Reuse existing catalog details without changing them.
@@ -112,7 +114,7 @@ Register a new team member. Captures name and an initial set of skills. On succe
 | Name left blank | Inline validation error on the name field |
 | Duplicate name | Inline warning: "A member with this name already exists" (non-blocking — allow save) |
 | Duplicate skill after trimming and normalizing case | Warn "You've already added this skill" and keep the form open |
-| Save fails (server error) | Error alert above the form, form data preserved and no partial save |
+| Save fails (server error) | Focus the error alert above the form, preserve the draft and allow retry without a partial save |
 
 ---
 
@@ -161,7 +163,7 @@ Edit an existing team member's profile — add new skills, remove existing skill
 **Data Required:**
 - `TeamMember` record matching `id` (pre-populates the form)
 - All associated `Skill` records for that member (pre-populates the skill list)
-- Existing skill names across all members (for autocomplete suggestions)
+- Skill names in active use (for autocomplete suggestions)
 
 **Key Interactions:**
 - Name, role and department — editable, pre-filled with current details
@@ -179,5 +181,5 @@ Edit an existing team member's profile — add new skills, remove existing skill
 |---|---|
 | `id` not found or archived | Return to Team Directory and show "Member not found" |
 | Name cleared / blank | Inline validation error on the name field |
-| Save fails (server error) | Error alert above the form; unsaved edits preserved |
-| Concurrent edit conflict | Error alert advising the user to reload and re-apply changes |
+| Save fails (server error) | Focus the error alert above the form and preserve unsaved edits for retry |
+| Concurrent edit conflict | Focus the alert, keep the draft and offer to reload the current profile |

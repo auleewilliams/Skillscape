@@ -39,7 +39,7 @@ Build a browser-based internal web application that replaces a team skills Excel
   [member routes](contracts/ui-routes.md). Use the [data model](data-model.md)
   for lengths, enum values, key order and deletion rules. Only `Skill.Name`
   is unique among names. The member name index allows duplicates.
-- Core validates entity input and owns the application interfaces. Future
+- Core validates entity input and owns the application interfaces. The
   application services consume focused persistence interfaces defined in Core.
   Data implements them with EF Core. Web composes the dependencies.
 - Web registers `IDbContextFactory<AppDbContext>` with SQLite. Each operation
@@ -91,16 +91,23 @@ decision remains open.
 - Share the same form and skill rows between registration and editing. Keep
   the form separate from the saved member until Save. A member may have no
   skills. Each entered skill needs a name, category and proficiency.
-- Suggest prefix matches held by active members, excluding skills already
-  in the form. A normalized name identifies one shared catalog entry. Keep
-  its original spelling, category and application when it is reused. Only
-  proficiency belongs to the assignment.
+- Suggest up to ten prefix matches held by active members, excluding skills
+  already in the form. A normalized name identifies one shared catalog entry.
+  Keep its original spelling, category and application when it is reused.
+  Only proficiency belongs to the assignment.
 - Submit all rows to the member service together. Apply the same rules as
   individual assignment changes, with one transaction per Save. Separate
   commits for the member and each skill would leave partial profiles on
   failure. Core validates the changes. Data reserves SQLite's writer slot
   before checking the active member, comparing the original `UpdatedAt`
   and resolving catalog names. No transaction spans user input.
+- Restrict both sides of the edit query to the requested member. Check for
+  duplicate names using just the other active names, with case-insensitive
+  Unicode comparison in Core. This avoids loading the directory and its
+  assignments on every name check.
+- After a form commits, notify open directory views on the same Blazor host
+  with the member ID. Each view reads its own filtered page again. Unsubscribe
+  on disposal. Editors keep their drafts until an explicit reload.
 - Keep the current directory entry as the destination after Save and add
   its Edit Profile link now so the workflow is reachable. T050 still owns
   the dedicated profile page. For an unavailable edit target, follow T044
@@ -140,7 +147,7 @@ src/
     +-- Components/
     |   +-- Layout/
     |   +-- Directory/
-    |   +-- Profile/
+    |   +-- Profile/             # Shared registration and edit form
     |   +-- Skills/
     +-- Pages/                   # Routable pages, including TeamDirectory at /
     +-- Program.cs

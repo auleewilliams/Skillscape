@@ -54,6 +54,10 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
 - `Name` must be non-empty and non-whitespace after trimming.
 - `Role` and `Department` are informational only; uniqueness is not enforced — the application relies on the combination of name, role, and department to distinguish people visually.
 - Archived members are excluded from the directory and from skill-search results by default. Their `TeamMemberSkill` records are retained.
+- Changing a name, role, department or assignment advances `UpdatedAt`. A
+  form carries the version it loaded. The save transaction checks the active
+  member and this timestamp before making changes. Saving unchanged details
+  and levels preserves their timestamps.
 - Archiving sets `IsArchived = true` and updates `UpdatedAt`. Application code archives members. The physical cascade rule applies only to a database delete.
 
 ---
@@ -75,6 +79,9 @@ A named capability or knowledge area. The catalog is global and shared across al
 
 - `Name` is stored in normalised form (trimmed, lower-case). All skill-name lookups use this field to prevent duplicate entries differing only by case or surrounding whitespace (FR-010).
 - `DisplayName` preserves the casing from the first entry and is the value shown throughout the UI.
+- Reusing a skill also preserves its category and business application.
+  Only the proficiency varies between members. Removing the final assignment
+  keeps the catalog entry available for reuse by name.
 - `BusinessApplication` has no defined meaning when `Category = Technical`; leave it null in that case. Reject a nonblank application on a technical skill.
 - Skills are never hard-deleted once any team member has used them (`TeamMemberSkill` references are restricted on delete).
 
