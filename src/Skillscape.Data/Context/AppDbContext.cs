@@ -18,6 +18,44 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TeamMemberSkill> TeamMemberSkills => Set<TeamMemberSkill>();
 
     /// <inheritdoc />
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await PrepareSkillEditsAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private async Task PrepareSkillEditsAsync(CancellationToken cancellationToken)
+    {
+        // A direct assignment query can leave the member unloaded when proficiency changes.
+        var edits = ChangeTracker.Entries<TeamMemberSkill>()
+            .Where(entry => entry.State == EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToArray();
+        var missingIds = edits.Where(link => link.TeamMember is null)
+            .Select(link => link.TeamMemberId).Distinct().ToArray();
+        if (missingIds.Length > 0)
+        {
+            await TeamMembers.Where(member => missingIds.Contains(member.Id)).LoadAsync(cancellationToken);
+        }
+
+        foreach (var edit in edits)
+        {
+            if (edit.TeamMember is null || Entry(edit.TeamMember).Property(m => m.IsArchived).OriginalValue)
+            {
+                throw new DbUpdateConcurrencyException("The member is no longer available.");
+            }
+
+            // Include the profile in the same write so its archive check runs even for equal timestamps.
+            var updatedAt = Entry(edit.TeamMember).Property(m => m.UpdatedAt);
+            if (edit.LastUpdatedAt > updatedAt.CurrentValue)
+            {
+                updatedAt.CurrentValue = edit.LastUpdatedAt;
+            }
+            updatedAt.IsModified = true;
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureMembers(modelBuilder.Entity<TeamMember>());
@@ -40,7 +78,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         members.Property(member => member.Name).HasMaxLength(ProfileText.MaxLength).IsRequired();
         members.Property(member => member.Role).HasMaxLength(ProfileText.MaxLength);
         members.Property(member => member.Department).HasMaxLength(ProfileText.MaxLength);
-        members.Property(member => member.IsArchived).HasDefaultValue(false);
+        // A stale skill edit must roll back if the profile was archived after it was read.
+        members.Property(member => member.IsArchived).HasDefaultValue(false).IsConcurrencyToken();
         members.HasIndex(member => member.Name);
         members.HasIndex(member => member.IsArchived);
         members.HasQueryFilter(member => !member.IsArchived);

@@ -34,7 +34,7 @@ public sealed class TeamMemberSkill
     /// <summary>The shared skill catalog entry.</summary>
     public Skill Skill { get; private set; } = null!;
 
-    /// <summary>Records a new proficiency without changing the assignment's identity.</summary>
+    /// <summary>Records a changed proficiency and timestamps the assignment and profile together.</summary>
     public void UpdateProficiency(Proficiency proficiency)
     {
         if (!Enum.IsDefined(proficiency))
@@ -44,8 +44,10 @@ public sealed class TeamMemberSkill
 
         if (Proficiency != proficiency)
         {
+            var changedAt = DateTimeOffset.UtcNow;
+            TeamMember?.RecordSkillChange(changedAt);
             Proficiency = proficiency;
-            LastUpdatedAt = DateTimeOffset.UtcNow;
+            LastUpdatedAt = changedAt;
         }
     }
 }

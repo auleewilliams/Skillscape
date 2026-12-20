@@ -52,8 +52,17 @@ public sealed class TeamMember
         var assignment = new TeamMemberSkill(this, skill, proficiency);
         _skills.Add(assignment);
         skill.AddAssignment(assignment);
-        UpdatedAt = assignment.LastUpdatedAt;
         return assignment;
+    }
+
+    internal void RecordSkillChange(DateTimeOffset changedAt)
+    {
+        if (IsArchived)
+        {
+            throw new InvalidOperationException("Skills cannot be changed on an archived profile.");
+        }
+
+        UpdatedAt = changedAt;
     }
 
     /// <summary>Hides this member without deleting their profile or assignments.</summary>

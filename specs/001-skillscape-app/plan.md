@@ -51,6 +51,9 @@ Build a browser-based internal web application that replaces a team skills Excel
   applies migrations once at startup with a separate, short-lived context
   before accepting requests. The default relative SQLite path is resolved
   from the Web content root. Tests override it with isolated databases.
+- A proficiency change updates the member and assignment in the same save.
+  A direct assignment edit may need to load its member first. EF checks
+  `IsArchived` on the member update so pending edits cannot overwrite an archive.
 - T028 replaced the landing page with the directory. The MudBlazor providers and router share the
   interactive server render mode in `App.razor`. The shell uses a light
   palette and does not subscribe the circuit to system theme changes.

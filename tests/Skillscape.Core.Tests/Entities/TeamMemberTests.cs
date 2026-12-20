@@ -89,11 +89,33 @@ public class TeamMemberTests
         var assigned = link.LastUpdatedAt;
         link.UpdateProficiency(Proficiency.Expert);
         Assert.Equal(assigned, link.LastUpdatedAt);
+        Assert.Equal(assigned, member.UpdatedAt);
 
         member.Archive();
         var archived = member.UpdatedAt;
         member.Archive();
         Assert.Equal(archived, member.UpdatedAt);
+    }
+
+    /// <summary>Archiving preserves the member's final set of skills and their declared levels.</summary>
+    [Fact]
+    public void Archived_skill_history_cannot_be_changed()
+    {
+        var member = new TeamMember("Former teammate");
+        var link = member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Intermediate);
+        var other = new Skill("Payroll", SkillCategory.DomainKnowledge);
+        var assigned = link.LastUpdatedAt;
+        member.Archive();
+        var archived = member.UpdatedAt;
+
+        Assert.Throws<InvalidOperationException>(() => link.UpdateProficiency(Proficiency.Expert));
+        Assert.Throws<InvalidOperationException>(() => member.AssignSkill(other, Proficiency.Beginner));
+
+        Assert.Equal(archived, member.UpdatedAt);
+        Assert.Same(link, Assert.Single(member.Skills));
+        Assert.Equal(assigned, link.LastUpdatedAt);
+        Assert.Equal(Proficiency.Intermediate, link.Proficiency);
+        Assert.Empty(other.TeamMembers);
     }
 
     /// <summary>An invalid level cannot create a partial link or corrupt an existing one.</summary>
@@ -113,6 +135,7 @@ public class TeamMemberTests
         Assert.Throws<ArgumentOutOfRangeException>(() => link.UpdateProficiency((Proficiency)value));
         Assert.Equal(Proficiency.Beginner, link.Proficiency);
         Assert.Equal(originalTime, link.LastUpdatedAt);
+        Assert.Equal(originalTime, member.UpdatedAt);
     }
 
     /// <summary>Changes to one assignment do not affect another member or the shared skill.</summary>
@@ -130,6 +153,8 @@ public class TeamMemberTests
         link.UpdateProficiency(Proficiency.Expert);
         Assert.Equal(Proficiency.Expert, link.Proficiency);
         Assert.True(link.LastUpdatedAt >= assigned);
+        Assert.Equal(link.LastUpdatedAt, first.UpdatedAt);
+        Assert.Equal(other.LastUpdatedAt, second.UpdatedAt);
         Assert.Equal(Proficiency.Intermediate, other.Proficiency);
         first.Archive();
         Assert.True(first.IsArchived);
