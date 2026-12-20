@@ -2,5 +2,42 @@
 
 <PageTitle>Skillscape</PageTitle>
 
-<h1>Skillscape</h1>
-<p>Team skills directory</p>
+<div class="welcome">
+    <div>
+        <MudText Typo="Typo.overline" HtmlTag="p" Class="eyebrow">Team skills directory</MudText>
+        <MudText Typo="Typo.h2" HtmlTag="h1">Skillscape</MudText>
+        <MudText Class="intro">Each skill belongs to a category. Team members choose a proficiency level for each of their skills.</MudText>
+    </div>
+    <MudExpansionPanels Elevation="0" Outlined MultiExpansion Class="skill-guide">
+        <MudExpansionPanel Expanded>
+            <TitleContent>
+                <MudIcon Icon="@Icons.Material.Outlined.Category" aria-hidden="true" />
+                Skill categories
+            </TitleContent>
+            <ChildContent>
+                <dl>
+                    <dt>Technical</dt>
+                    <dd>Tools, languages and engineering practices, such as SQL or automated testing.</dd>
+                    <dt>Domain knowledge</dt>
+                    <dd>Business processes and applications, such as order fulfilment or a payroll system.</dd>
+                </dl>
+            </ChildContent>
+        </MudExpansionPanel>
+        <MudExpansionPanel>
+            <TitleContent>
+                <MudIcon Icon="@Icons.Material.Outlined.SignalCellularAlt" aria-hidden="true" />
+                Proficiency levels
+            </TitleContent>
+            <ChildContent>
+                <dl>
+                    <dt>Beginner</dt>
+                    <dd>Familiar with the basics.</dd>
+                    <dt>Intermediate</dt>
+                    <dd>Has practical working knowledge.</dd>
+                    <dt>Expert</dt>
+                    <dd>Has deep experience and can guide others.</dd>
+                </dl>
+            </ChildContent>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</div>

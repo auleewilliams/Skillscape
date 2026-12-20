@@ -1,4 +1,5 @@
 using System.Net;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -78,12 +79,31 @@ public sealed class HostTests : IDisposable
         var html = await client.GetStringAsync("/");
 
         Assert.Contains("<title>Skillscape</title>", html, StringComparison.Ordinal);
-        // A server-rendered HeadOutlet alone would leave the page itself static.
-        var mainStart = html.IndexOf("<main>", StringComparison.Ordinal);
-        var mainEnd = html.IndexOf("</main>", StringComparison.Ordinal);
-        Assert.True(mainStart >= 0 && mainEnd > mainStart);
-        Assert.Contains("\"type\":\"server\"", html[mainStart..mainEnd], StringComparison.Ordinal);
+        var document = await new HtmlParser().ParseDocumentAsync(html);
+        var appRoot = Assert.Single(document.QuerySelectorAll("#app"));
+        // The providers and HeadOutlet alone must not satisfy the interactivity check.
+        Assert.Contains("\"type\":\"server\"", appRoot.InnerHtml, StringComparison.Ordinal);
+        Assert.Contains("Skillscape", Assert.Single(appRoot.QuerySelectorAll("header")).TextContent);
+        Assert.Equal("Skillscape", Assert.Single(appRoot.QuerySelectorAll("main h1")).TextContent);
         Assert.Contains("_framework/blazor.web", html, StringComparison.Ordinal);
+    }
+
+    /// <summary>Local MudBlazor assets linked by the document are actually served by this host.</summary>
+    [Theory]
+    [InlineData("link[rel=stylesheet]", "href", ".css", "text/css")]
+    [InlineData("script[src]", "src", ".js", "javascript")]
+    public async Task Shell_assets_are_available_locally(string selector, string attribute, string extension, string contentType)
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app);
+        var document = await new HtmlParser().ParseDocumentAsync(await client.GetStringAsync("/"));
+        var asset = Assert.Single(document.QuerySelectorAll(selector)
+            .Select(node => node.GetAttribute(attribute)), url => url?.StartsWith("_content/MudBlazor/") == true);
+        Assert.EndsWith(extension, asset, StringComparison.Ordinal);
+
+        using var response = await client.GetAsync(asset);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(contentType, response.Content.Headers.ContentType?.MediaType);
     }
 
     /// <summary>Unknown routes, including the template samples, keep their HTTP 404 status.</summary>
@@ -98,7 +118,9 @@ public sealed class HostTests : IDisposable
         using var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Contains("Page not found", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var document = await new HtmlParser().ParseDocumentAsync(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Page not found", Assert.Single(document.QuerySelectorAll("main h1")).TextContent);
+        Assert.NotNull(document.QuerySelector("nav a[href='/']"));
     }
 
     private static HttpClient CreateClient(TestHost app) => app.CreateClient(new WebApplicationFactoryClientOptions

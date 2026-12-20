@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<MudLayout>
+    <a class="skip-link" href="@ContentLink" @onclick="FocusContentAsync" @onclick:preventDefault>Skip to content</a>
+    <MudAppBar Color="Color.Surface" Elevation="0" Class="app-bar" ToolBarClass="shell-width">
+        <MudText Typo="Typo.h6" HtmlTag="span" Class="brand">
+            <MudIcon Icon="@Icons.Material.Filled.Layers" aria-hidden="true" />
+            Skillscape
+        </MudText>
+        <MudSpacer />
+        <MudNavMenu Class="primary-nav" aria-label="Main navigation">
+            <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Groups" IconColor="Color.Inherit">
+                Team directory
+            </MudNavLink>
+        </MudNavMenu>
+    </MudAppBar>
+    <MudMainContent>
+        <main id="main-content" class="shell-width" tabindex="-1" @ref="_main">
+            @Body
+        </main>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private ElementReference _main;
+    private string ContentLink => new Uri(Navigation.Uri).GetLeftPart(UriPartial.Query) + "#main-content";
+    private Task FocusContentAsync() => _main.FocusAsync().AsTask();
+}

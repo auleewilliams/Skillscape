@@ -1,26 +1,182 @@
+:root {
+    --ink: #142f43;
+    --muted: #475f70;
+    --accent: #00695f;
+    --border: #d6e2e6;
+}
+
 body {
     margin: 0;
-    font: 1.125rem/1.5 system-ui, sans-serif;
-    color: #172b40;
-    background: #f7f9fc;
+    font: 1rem/1.6 system-ui, sans-serif;
+    color: var(--ink);
+    background: #f5f8f9;
 }
 
-main, #blazor-error-ui {
-    max-width: 64rem;
+.shell-width {
+    width: min(100%, 72rem);
     margin-inline: auto;
-    padding: 2rem;
+    padding-inline: clamp(1rem, 4vw, 3rem);
 }
 
-h1 {
-    margin: 0;
-    line-height: 1.2;
+.app-bar {
+    --mud-palette-appbar-background: white;
+    --mud-palette-appbar-text: var(--ink);
+    border-bottom: 1px solid var(--border);
+}
+
+.brand, .skill-guide .mud-expand-panel-text {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.brand .mud-icon-root {
+    width: 2.1rem;
+    height: 2.1rem;
+    padding: 0.3rem;
+    border-radius: 0.6rem;
+    color: white;
+    background: var(--accent);
+}
+
+.primary-nav {
+    --mud-palette-primary: var(--accent);
+    --mud-palette-action-default-hover: #e1f3ee;
+}
+
+.primary-nav .mud-nav-link {
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: 0.55rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.primary-nav .mud-nav-link.active .mud-nav-link-text {
+    font-weight: 600;
+}
+
+main.shell-width {
+    padding-block: clamp(2rem, 9vh, 6rem);
+    scroll-margin-top: var(--mud-appbar-height);
+}
+
+main > p {
+    margin-block: 0.5rem 1rem;
+    color: var(--muted);
+}
+
+/* FocusOnNavigate announces the page heading on initial load and route changes. */
+main h1[tabindex="-1"]:focus {
+    outline: none;
+}
+
+.welcome {
+    display: grid;
+    grid-template-columns: 4fr 5fr;
+    gap: clamp(2rem, 6vw, 6rem);
+}
+
+.welcome .eyebrow {
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.welcome h1 {
+    margin-block: 0.25rem 1rem;
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+}
+
+.welcome .intro {
+    max-width: 40ch;
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--muted);
+}
+
+.skill-guide {
+    --mud-default-borderradius: 0.875rem;
+    --mud-palette-lines-default: var(--border);
+}
+
+.skill-guide .mud-expand-panel-text svg {
+    color: var(--accent);
+}
+
+.skill-guide dt {
+    margin-top: 0.75rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.skill-guide dd {
+    margin: 0.125rem 0 0.5rem;
+    color: var(--muted);
 }
 
 a {
-    color: #064da0;
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.skip-link {
+    position: fixed;
+    z-index: calc(var(--mud-zindex-appbar) + 1);
+    inset: 0.5rem auto auto 0.5rem;
+    padding: 0.75rem;
+    background: white;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+#app :is(a, button, [role="button"], main):focus-visible, #blazor-error-ui a:focus-visible {
+    outline: 3px solid #0066b8;
+    outline-offset: 2px;
 }
 
 #blazor-error-ui {
     display: none;
+    position: fixed;
+    z-index: var(--mud-zindex-snackbar);
+    inset: auto 0 0;
+    padding: 1rem;
+    text-align: center;
     background: #fff0df;
+}
+
+@media (max-width: 48rem) {
+    main.shell-width {
+        padding-block: 2rem;
+    }
+
+    .welcome {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 24rem) {
+    .brand {
+        gap: 0.4rem;
+        font-size: 1.1rem;
+    }
+
+    .primary-nav .mud-nav-link-icon {
+        display: none;
+    }
+
+    .primary-nav .mud-nav-link {
+        padding-inline: 0.5rem;
+    }
+
+    .primary-nav .mud-nav-link-text {
+        margin-inline-start: 0;
+    }
 }
