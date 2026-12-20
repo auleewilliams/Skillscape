@@ -17,15 +17,17 @@
 
 ## Phase 1: Setup
 
-**Purpose**: Scaffold solution, configure shared build infrastructure and NuGet packages.
+The [01 - Project Setup milestone](https://github.com/auleewilliams/Skillscape/milestone/2)
+covers the solution, shared build settings and NuGet packages. The
+[quickstart](quickstart.md) describes how to verify this scaffold locally.
 
-- [x] T001 .NET 10 solution file `Skillscape.sln` at repo root (already present; preserved rather than recreated with `dotnet new sln`, which now defaults to `.slnx`)
-- [x] T002 Create source projects: `dotnet new classlib -n Skillscape.Core -o src/Skillscape.Core`, `dotnet new classlib -n Skillscape.Data -o src/Skillscape.Data`, `dotnet new blazor -n Skillscape.Web -o src/Skillscape.Web --interactivity Server --empty` (the .NET 10 SDK has no `blazorserver` template; the Blazor Web App with Server interactivity replaces it) and add all three to Skillscape.sln under an `src` solution folder
-- [x] T003 Create test projects: `dotnet new xunit -n Skillscape.Core.Tests -o tests/Skillscape.Core.Tests`, `dotnet new xunit -n Skillscape.Data.Tests -o tests/Skillscape.Data.Tests`, `dotnet new xunit -n Skillscape.Web.Tests -o tests/Skillscape.Web.Tests` and add all three to Skillscape.sln under a `tests` solution folder
-- [x] T004 Add project references: Core.Tests → Core; Data → Core; Data.Tests → Data + Core; Web → Core + Data; Web.Tests → Web + Core + Data
-- [x] T005 Create `Directory.Packages.props` at solution root with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and declare versions for: `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector` (plus `Microsoft.NET.Test.Sdk`, required by the test projects)
-- [x] T006 [P] Create `Directory.Build.props` at solution root: enable `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<LangVersion>latest</LangVersion>`
-- [x] T007 [P] Remove boilerplate from all generated projects (delete `Class1.cs` and `UnitTest1.cs` placeholders; `--empty` omits the Counter/Weather sample pages; the remaining `Home.razor` at `/` is a minimal placeholder until T028); confirm `dotnet build` passes clean
+- [x] T001 Preserve the existing `Skillscape.sln` at the repository root.
+- [x] T002 Add `Skillscape.Core` and `Skillscape.Data` class libraries and the `Skillscape.Web` Blazor Web App to the solution under `src/`. The .NET 10 template for Blazor Server is `dotnet new blazor --interactivity Server --all-interactive --empty`.
+- [x] T003 Add matching `Skillscape.Core.Tests`, `Skillscape.Data.Tests` and `Skillscape.Web.Tests` xUnit projects under `tests/`.
+- [x] T004 Wire Data → Core, Web → Core + Data, Core.Tests → Core, Data.Tests → Data + Core, Web.Tests → Web + Core + Data.
+- [x] T005 Enable Central Package Management in `Directory.Packages.props` for `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector` and `Microsoft.NET.Test.Sdk`. Keep versions out of individual project files.
+- [x] T006 [P] Enable nullable reference types, implicit usings, warnings as errors and the latest C# language version in `Directory.Build.props`.
+- [x] T007 [P] Remove template placeholders, sample pages and unused assets. Keep a minimal local home page at `/` until T028 replaces it. Verify a clean build and test run.
 
 **Checkpoint**: `dotnet build` and `dotnet test` both pass with no errors
 
@@ -73,7 +75,7 @@
 - [ ] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
 - [ ] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
 - [ ] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
-- [ ] T028 [US1] Create `TeamDirectory.razor` page in `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
+- [ ] T028 [US1] Replace `Home.razor` with `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
 - [ ] T029 [US1] Wire real-time search and category filter in `TeamDirectory.razor`: debounce name input (300ms), call `TeamMemberService` on change, update rendered member list reactively
 
 **Checkpoint**: User Story 1 fully functional — directory renders, search and filter work, empty state shows correctly

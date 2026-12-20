@@ -30,7 +30,7 @@ Build a browser-based internal web application that replaces a team skills Excel
 | II — TDD (NON-NEGOTIABLE) | PASS | xUnit + bUnit; Red-Green-Refactor enforced; 80% coverage target for Domain and Application layers; integration tests for EF Core repositories |
 | III — UX Consistency | PASS | MudBlazor provides unified design system with built-in WCAG 2.1 AA accessibility; no bespoke one-off components unless documented |
 | IV — Performance | PASS | EF Core with indexed SQLite queries; autocomplete uses server-side filtered queries; 200ms p95 target met by design at this scale |
-| V — Clean Architecture | PASS | Three-layer split: Core (domain + application) -> Data (EF Core infrastructure) -> Web (Blazor UI); domain has zero infrastructure dependencies |
+| V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | NOTE | Authentication intentionally omitted per spec (replacing zero-security Excel sheet); input validation MUST be enforced at Blazor form boundary and service layer; no secrets in source control |
 
 **Complexity Tracking**: No constitution violations requiring justification.
@@ -47,7 +47,7 @@ specs/001-skillscape-app/
 +-- quickstart.md        # Phase 1 output
 +-- contracts/           # Phase 1 output
 |   +-- ui-routes.md
-+-- tasks.md             # Phase 2 output (/speckit.tasks - not created here)
++-- tasks.md             # Implementation tasks and progress
 ```
 
 ### Source Code (repository root)
@@ -69,7 +69,7 @@ src/
     |   +-- Directory/
     |   +-- Profile/
     |   +-- Skills/
-    +-- Pages/
+    +-- Pages/                   # Routable pages. T028 replaces Home at /
     +-- Program.cs
 
 tests/

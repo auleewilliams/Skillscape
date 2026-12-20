@@ -1,106 +1,78 @@
-# Skillscape — Developer Quickstart
+# Skillscape developer quickstart
 
-Get the project running locally in a few minutes.
+[Phase 1](tasks.md#phase-1-setup) provides a buildable .NET 10 solution and a
+Blazor Web App with interactive server rendering. The landing page identifies
+Skillscape. Member profiles, search and persistence come in later milestones.
 
----
+## Get the code
 
-## Prerequisites
+Install the [latest stable .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+The repository's [global.json](../../global.json) selects the latest installed
+stable 10.0 SDK. Skip the clone step if you already have a checkout.
 
-| Tool | Version | Notes |
-|------|---------|-------|
-| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | 10.x | `dotnet --version` to verify |
-| [EF Core CLI tools](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) | latest | `dotnet tool install --global dotnet-ef` |
-| IDE | — | Visual Studio 2022 (17.8+) or JetBrains Rider recommended; VS Code with the C# Dev Kit extension also works |
-
----
-
-## 1. Clone the Repository
-
-```bash
-git clone https://github.com/your-org/skillscape.git
-cd skillscape
+```sh
+git clone https://github.com/auleewilliams/Skillscape.git
+cd Skillscape
 ```
 
----
+From the repository root, verify the SDK and confirm your branch contains
+all six projects.
 
-## 2. Solution Structure
-
-```
-skillscape/
-├── src/
-│   ├── Skillscape.Core/     # Domain models and business logic
-│   ├── Skillscape.Data/     # EF Core DbContext, migrations, repositories
-│   └── Skillscape.Web/      # Blazor Web App, Server interactivity (entry point)
-├── tests/
-│   ├── Skillscape.Core.Tests/  # xUnit unit tests for Core
-│   ├── Skillscape.Data.Tests/  # xUnit SQLite integration tests for Data
-│   └── Skillscape.Web.Tests/   # xUnit + bUnit component tests for Web
-├── Directory.Packages.props # Central Package Management — all NuGet versions here
-├── Directory.Build.props    # Shared MSBuild properties
-└── Skillscape.sln
+```sh
+dotnet --version
+dotnet sln Skillscape.sln list
 ```
 
----
+| Application project | Test project | Current checks |
+| --- | --- | --- |
+| [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | No dependencies on persistence or UI frameworks |
+| [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | References Core and the SQLite provider, keeps design tools private |
+| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | bUnit page rendering and in-process ASP.NET Core requests |
 
-## 3. Restore Dependencies
+## Build and verify
 
-This project uses [NuGet Central Package Management](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management). All package versions are declared in `Directory.Packages.props` at the solution root — individual `.csproj` files do not include `Version` attributes on `<PackageReference>` elements.
-
-```bash
-dotnet restore
+```sh
+dotnet restore Skillscape.sln
+dotnet build Skillscape.sln --no-restore
+dotnet test Skillscape.sln --no-build
+dotnet format Skillscape.sln --no-restore --verify-no-changes
 ```
 
----
+Expect a clean build and passing tests from all three test projects. Restore
+audits direct and transitive packages. Add versions to
+[Directory.Packages.props](../../Directory.Packages.props) and use versionless
+`PackageReference` items in projects. Shared compiler settings live in
+[Directory.Build.props](../../Directory.Build.props).
 
-## 4. Apply Database Migrations
+To inspect test discovery, collect coverage or review NuGet advisories, run
+these checks after the build.
 
-The app uses SQLite. Run migrations from the web project directory so EF Core picks up the correct connection string from `appsettings.json`:
-
-```bash
-cd src/Skillscape.Web
-dotnet ef database update
+```sh
+dotnet test Skillscape.sln --no-build --list-tests
+dotnet test Skillscape.sln --no-build --collect:"XPlat Code Coverage"
+dotnet package list --project Skillscape.sln --vulnerable --include-transitive --no-restore
 ```
 
-This creates the SQLite database file if it doesn't already exist.
+Coverlet writes Cobertura XML under each test project's `TestResults/`.
+Core and Data have no business logic to measure in this milestone.
 
----
+## Run locally
 
-## 5. Run the App
-
-```bash
-# from src/Skillscape.Web
-dotnet run
+```sh
+dotnet dev-certs https --check
+dotnet run --project src/Skillscape.Web --no-build
 ```
 
-Then open [https://localhost:5001](https://localhost:5001) (or the URL printed in the terminal).
+If the certificate check fails, create a development certificate with
+`dotnet dev-certs https`. If the browser warns about trust, follow the
+[ASP.NET Core development certificate guidance](https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-10.0#trust-the-aspnet-core-https-development-certificate).
 
----
+Open [https://localhost:7206](https://localhost:7206) using the default
+[launch profile](../../src/Skillscape.Web/Properties/launchSettings.json).
+The page shows **Skillscape** and **Team skills directory**. An unknown URL
+returns a 404 page with a link home. Stop the host with Ctrl+C.
 
-## 6. Run Tests
-
-```bash
-# from the solution root
-dotnet test
-```
-
----
-
-## SQLite Database
-
-| Detail | Value |
-|--------|-------|
-| Default file location | `src/Skillscape.Web/skillscape.db` |
-| Configured in | `src/Skillscape.Web/appsettings.json` → `ConnectionStrings:DefaultConnection` |
-
-**To reset the database for development:**
-
-```bash
-# from src/Skillscape.Web
-Remove-Item skillscape.db        # PowerShell
-# or
-rm skillscape.db                 # bash / zsh
-
-dotnet ef database update        # re-creates the schema
-```
-
-To seed the database with sample data, run the app once — a development seed runs automatically when the app starts in the `Development` environment (`ASPNETCORE_ENVIRONMENT=Development`).
+There is no database setup step. The context, migrations and connection string
+belong to T013–T016. Keep the host on localhost and use synthetic data only
+until the [authentication and data protection conflict](../../docs/agent-workflow.md#known-document-conflicts)
+is resolved.

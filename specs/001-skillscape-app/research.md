@@ -22,8 +22,11 @@ Technical decisions for the Skillscape internal skills visibility web app (ASP.N
 
 ## EF Core + SQLite for This Scale
 
-**Decision**: EF Core 8 with SQLite  
-**Rationale**: A team of up to 500 members with self-managed skill profiles represents a small dataset (likely under 50,000 rows total). SQLite handles this comfortably with single-digit millisecond query times. The file-based deployment model eliminates a database server dependency, simplifying setup and backup. Indexing strategy: add a unique index on `TeamMember.Email`, a non-unique index on `Skill.NormalisedName`, and a composite index on `TeamMemberSkill(TeamMemberId, SkillId)`.  
+Use EF Core 10 with SQLite, matching the .NET 10 target in the [plan](plan.md).
+SQLite keeps development local and requires no separate database server. The
+[data model](data-model.md#indexes) defines the indexes. T062 will measure query
+performance against the target dataset.
+
 **Alternatives considered**: SQL Server LocalDB adds operational complexity with no performance benefit at this scale. PostgreSQL is appropriate for larger deployments but introduces a server dependency that is not warranted here.
 
 ---

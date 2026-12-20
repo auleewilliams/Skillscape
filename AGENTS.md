@@ -5,14 +5,13 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-This repository contains specifications, Spec Kit tooling, and the Phase 1 scaffold
-(tasks T001–T007): `Skillscape.sln` with the Core, Data, and Web projects, their
-three test projects, `Directory.Packages.props`, and `Directory.Build.props`. There
-are no domain entities, persistence, migrations, or CI workflows yet. Check the
-actual tree at the start of each task; planned files and unchecked tasks are not
-implemented features.
+Phase 1 (T001–T007) provides `Skillscape.sln`, three source projects, three
+test projects, shared build and package properties, and a CI workflow. The
+local Blazor host has a landing page and error handling. There are no domain
+entities, database context, migrations or user stories yet. Check the actual
+tree at the start of each task.
 
-The planned stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
+The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
 EF Core 10 with SQLite, and xUnit / bUnit / Moq. Do not introduce a separate SPA,
 API project, database platform, or external runtime service without a requirement.
 
@@ -34,7 +33,7 @@ Continue independent work while an unresolved decision is pending.
 
 ## Architecture and implementation
 
-The planned source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
+The source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
 `src/Skillscape.Web`, with matching projects under `tests/`.
 
 - Core owns domain entities, business rules, and application interfaces. It must
@@ -43,8 +42,8 @@ The planned source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, an
   depend on Core. Web owns UI and dependency-injection composition.
 - Follow inward dependencies. Some current tasks incorrectly inject Data's
   `AppDbContext` into Core; reconcile those tasks before implementing them.
-- Use NuGet Central Package Management when scaffolding: versions belong in
-  `Directory.Packages.props`, not individual `PackageReference` elements.
+- Use NuGet Central Package Management. Define versions in
+  `Directory.Packages.props` and omit them from `PackageReference` elements.
 - Use nullable reference types, meaningful names, focused classes, enums for
   category/proficiency, and XML documentation for public APIs and domain types.
 - Use MudBlazor and consistent accessible interactions. Include loading, empty,
@@ -82,10 +81,9 @@ The planned source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, an
 5. Update task checkboxes only for completed work, and distinguish local verification
    from CI results. Finish with changed files, checks, limitations, and next steps.
 
-See the workflow guide for current inspection commands and commands that become
-usable after scaffolding. Do not claim build, test, coverage, accessibility, or
-performance success without evidence. Performance targets in the plan are targets,
-not measured results.
+See the workflow guide for current inspection and verification commands.
+Do not claim build, test, coverage, accessibility, or performance success
+without evidence. Treat performance figures in the plan as targets until measured.
 
 ## Safety and review
 

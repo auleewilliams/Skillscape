@@ -33,10 +33,10 @@ dotnet --info
 dotnet sln Skillscape.sln list
 ```
 
-Phase 1 setup (T001–T007) is complete: the solution contains the Core, Data, and
-Web projects and their three test projects. There is no CI pipeline or configured
-linter yet. The current tests only guard layer dependencies and render the
-scaffolded `Home` and `NotFound` pages; they do not verify application features.
+The solution contains Core, Data and Web with matching test projects. Phase 1
+tests check dependencies, page rendering and the ASP.NET Core request pipeline.
+The directory and profile workflows still need their own tests. Put routable
+components in `src/Skillscape.Web/Pages/`. T028 replaces `Home.razor` at `/`.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,
@@ -45,34 +45,38 @@ matches the code under test.
 
 ## Build and test commands
 
-These require the .NET 10 SDK and were verified on the Phase 1 scaffold:
+Use the [quickstart](../specs/001-skillscape-app/quickstart.md) for the .NET 10
+SDK and local HTTPS setup. To reproduce the [CI workflow](../.github/workflows/ci.yml)
+from the repository root, run the following commands.
 
 ```sh
 dotnet restore Skillscape.sln
-dotnet build Skillscape.sln --no-restore
-dotnet test Skillscape.sln --no-build
-dotnet test Skillscape.sln --no-build --list-tests   # inspect test discovery
+dotnet build Skillscape.sln --configuration Release --no-restore
 dotnet format Skillscape.sln --verify-no-changes --no-restore
+dotnet test Skillscape.sln --configuration Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
 ```
 
 `dotnet run --project src/Skillscape.Web` starts the scaffold locally. Do not expose
 it beyond localhost while the authentication conflict below is unresolved.
 
-Package versions live only in `Directory.Packages.props`; add a `PackageReference`
-without a `Version` attribute. Shared settings, including `TreatWarningsAsErrors`,
-live in `Directory.Build.props`.
+Restore audits direct and transitive dependencies. Review a failing package
+with `dotnet nuget why Skillscape.sln <package-id>` and update the version in
+`Directory.Packages.props`. Keep warnings as errors in `Directory.Build.props`.
+Use `dotnet test Skillscape.sln --list-tests` to inspect test discovery. Verify
+results from all three test projects.
 
-Once EF tooling, the Data project, startup configuration, and migrations exist,
-apply migrations only to the intended local development database:
+The SQLite package is referenced, but T013–T016 still need to add the context,
+startup configuration and migrations. Once those exist, use the matching EF
+Core 10 CLI only against the intended local development database.
 
 ```sh
 dotnet ef database update --project src/Skillscape.Data --startup-project src/Skillscape.Web
 ```
 
-Check the connection string and working directory first: a relative SQLite path
+Check the connection string and working directory first. A relative SQLite path
 depends on runtime configuration. Never delete or reset a database as a routine
-check. Add a coverage command only after a coverage collector is configured and
-verified; inspect test discovery and results, not only the process exit code.
+check. Use the quickstart's coverage command and check the number of executable
+lines before interpreting a coverage percentage.
 
 ## Existing Spec Kit integration
 
@@ -100,7 +104,6 @@ quietly encode a new requirement in application code. Independent work can proce
 | Authentication and personal data | The constitution requires authentication/authorization and encryption of sensitive data. The spec and research intentionally omit authentication; the plan labels this a note. | Obtain a project decision and use the constitution's amendment process if changing policy. The plan's note is not an exemption. Do not deploy or expose the unauthenticated design in the meantime. |
 | Core persistence dependencies | The plan keeps Core independent and Data dependent on Core, but T023 injects Data's `AppDbContext` into a service in Core; research recommends direct injection. | Reconcile service placement and persistence interfaces without creating a Core/Data dependency cycle. Document the chosen design before coding it. |
 | Member IDs | The data model and tasks use `Guid`; the route contract describes integer IDs. | Align the contract and implementation plan before implementing routes. Do not mix identifier types. |
-| Web page paths | The .NET 10 `blazor` template puts routable pages under `src/Skillscape.Web/Components/Pages/` and ships a placeholder `Home.razor` at `/`. The plan and tasks (T028, T043, T044, T050) put pages under `src/Skillscape.Web/Pages/`, and T028 also maps `/`. | Choose one page folder before T028 and update the plan and tasks. Remove or replace `Home.razor` in T028 so two components do not claim `/`. |
 | Archive metadata and restoration | Research mentions `ArchivedAt` and restoration; the data model has no `ArchivedAt` and explicitly defines no restore workflow. | Do not add restoration or fields from research alone; reconcile scope with the spec and model. |
 | EF lifetime | Research assumes a circuit-scoped `DbContext` provides safe per-user access. | Verify current Blazor/EF guidance and define context ownership and concurrent-operation handling before implementing data access. |
 
