@@ -30,7 +30,7 @@ else
                       Placeholder="Search by name or skill" />
         <MudSelect T="string" @bind-Value="_skill" @bind-Value:after="FiltersChangedAsync"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-                   aria-label="Filter by skill" Placeholder="All skills">
+                   aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
             <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
             @foreach (var skill in _result?.SkillNames ?? [])
             {

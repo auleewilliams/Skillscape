@@ -142,6 +142,11 @@ main .mud-button {
     opacity: 1;
 }
 
+.directory-skill-options .mud-list-item-text {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 .directory-filters .category-filter {
     display: flex;
     align-items: center;
