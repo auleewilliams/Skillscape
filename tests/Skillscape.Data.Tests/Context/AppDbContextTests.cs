@@ -101,6 +101,47 @@ public sealed class AppDbContextTests : IAsyncLifetime
         Assert.Equal("Zoë", Assert.Single((await service.BrowseAsync(skillName: "SQL", pageSize: 1)).Members).Name);
     }
 
+    /// <summary>A read may run while a different connection has an uncommitted archive. Only committed changes are visible.</summary>
+    [Fact]
+    public async Task Directory_can_read_the_last_committed_profiles_while_a_writer_is_active()
+    {
+        var scratch = Directory.CreateTempSubdirectory("skillscape-concurrency-");
+        try
+        {
+            var connection = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(scratch.FullName, "profiles.db"),
+                Pooling = false,
+                DefaultTimeout = 1
+            };
+            var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite(connection.ToString()).Options);
+            var service = new TeamMemberService(new TeamDirectoryReader(factory));
+            await using var writer = factory.CreateDbContext();
+            await writer.Database.MigrateAsync();
+            var member = new TeamMember("Example");
+            member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Expert);
+            writer.TeamMembers.Add(member);
+            await writer.SaveChangesAsync();
+
+            await using var pending = await writer.Database.BeginTransactionAsync();
+            member.Archive();
+            await writer.SaveChangesAsync();
+            var visible = await service.BrowseAsync("sql");
+            Assert.Equal(member.Id, Assert.Single(visible.Members).Id);
+            Assert.Equal("SQL", Assert.Single(visible.SkillNames));
+
+            await pending.CommitAsync();
+            var committed = await service.BrowseAsync();
+            Assert.Empty(committed.Members);
+            Assert.Empty(committed.SkillNames);
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
     private sealed class DirectoryContextFactory(DbContextOptions<AppDbContext> options) : IDbContextFactory<AppDbContext>
     {
         public AppDbContext? LastCreated { get; private set; }

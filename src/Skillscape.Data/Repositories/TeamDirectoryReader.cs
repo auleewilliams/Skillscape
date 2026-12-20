@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
@@ -12,7 +13,20 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
     public async Task<DirectoryResult> ReadAsync(DirectoryQuery query, CancellationToken cancellationToken = default)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        // SQLite's default transaction reserves the writer slot even for a SELECT.
+        // Only the provider's deferred overload lets the first read establish the snapshot.
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        await using var snapshot = connection.BeginTransaction(deferred: true);
+        await using var transaction = await db.Database.UseTransactionAsync(snapshot, cancellationToken);
+        var result = await ReadPageAsync(db, query, cancellationToken);
+        await snapshot.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private static async Task<DirectoryResult> ReadPageAsync(
+        AppDbContext db, DirectoryQuery query, CancellationToken cancellationToken)
+    {
         var candidates = await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken);
         var skills = await db.Skills.Where(skill => skill.TeamMembers.Any())
             .OrderBy(skill => skill.Name)
@@ -37,8 +51,6 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
             Skill = new DirectorySkill(link.Skill.Name, link.Skill.DisplayName, link.Skill.Category,
                 link.Proficiency, link.Skill.BusinessApplication)
         }).ToListAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
         return query.WithSkills(page, rows.ToLookup(row => row.TeamMemberId, row => row.Skill));
     }
 }
