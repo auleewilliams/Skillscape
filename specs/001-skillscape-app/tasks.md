@@ -139,22 +139,30 @@ verification. Hosted CI and author review remain required before merge.
 
 ## Phase 5: User Story 3 — View Individual Team Member Profile (Priority: P3)
 
+[Milestone 05](https://github.com/auleewilliams/Skillscape/milestone/6) follows
+the [profile design](plan.md#member-profiles-t046t050) and
+[profile route contract](contracts/ui-routes.md#get-memberid).
+
 **Goal**: Any visitor can click a team member in the directory and see their complete skill profile with skills grouped by category.
 
 **Independent Test**: Navigate to `/member/{id}`; verify all skills are displayed with proficiency and category; verify Technical and Domain Knowledge sections are visually distinct; verify not-found state for unknown id; verify empty skills state shows with prompt to edit.
 
 ### Tests for User Story 3 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T046 [P] [US3] Write unit tests for `TeamMemberService.GetMemberProfileAsync` (returns member + grouped skills, returns null for unknown id, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T047 [P] [US3] Write bUnit component test for `MemberProfile.razor`: grouped skills render, not-found state renders for null model, empty-skills state shown with edit link in `tests/Skillscape.Web.Tests/Pages/MemberProfileTests.cs`
+- [x] T046 [P] [US3] Write unit tests for `TeamMemberService.GetMemberProfileAsync` (returns member + grouped skills, returns null for unknown id, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T047 [P] [US3] Write bUnit component test for `MemberProfile.razor`: grouped skills render, not-found state renders for null model, empty-skills state shown with edit link in `tests/Skillscape.Web.Tests/Pages/MemberProfileTests.cs`
 
 ### Implementation for User Story 3
 
-- [ ] T048 [US3] Add `GetMemberProfileAsync(Guid id)` to `src/Skillscape.Core/Services/TeamMemberService.cs`: returns `TeamMember` with eagerly-loaded `TeamMemberSkill` and `Skill`; returns `null` for unknown or archived id; add XML doc comments
-- [ ] T049 [P] [US3] Create `SkillCategoryGroup` component in `src/Skillscape.Web/Components/Profile/SkillCategoryGroup.razor`: renders a headed section (Technical or Domain Knowledge) containing a `MudGrid` of `SkillChip` components
-- [ ] T050 [US3] Create `MemberProfile.razor` page in `src/Skillscape.Web/Pages/MemberProfile.razor` (`@page "/member/{Id:guid}"`): loads member profile, renders name/role/department header, two `SkillCategoryGroup` sections (hidden if empty category), empty-skills state with link to `/member/{Id}/edit`, not-found state with link to `/`, "Edit Profile" button, back link to `/`
+- [x] T048 [US3] Add `GetMemberProfileAsync(Guid id)` to `src/Skillscape.Core/Services/TeamMemberService.cs`: returns `TeamMember` with eagerly-loaded `TeamMemberSkill` and `Skill`; returns `null` for unknown or archived id; add XML doc comments
+- [x] T049 [P] [US3] Create `SkillCategoryGroup` component in `src/Skillscape.Web/Components/Profile/SkillCategoryGroup.razor`: renders a headed section (Technical or Domain Knowledge) containing a `MudGrid` of `SkillChip` components
+- [x] T050 [US3] Create `MemberProfile.razor` page in `src/Skillscape.Web/Pages/MemberProfile.razor` (`@page "/member/{Id:guid}"`): loads member profile, renders name/role/department header, two `SkillCategoryGroup` sections (hidden if empty category), empty-skills state with link to `/member/{Id}/edit`, not-found state with link to `/`, "Edit Profile" button, back link to `/`
 
-**Checkpoint**: User Stories 1, 2, and 3 all independently functional
+**Local checkpoint** — The [profile walkthrough](quickstart.md#view-a-member-profile)
+covers both categories, filtering, editing, empty profiles and unknown IDs.
+Local tests also cover archived profiles, retry, cancellation and live
+updates. The directory, registration and editing remain independently
+usable. Hosted CI and author review remain required before merge.
 
 ---
 

@@ -40,8 +40,9 @@ routing and component interaction. The [profile workflow](../specs/001-skillscap
 also covers registration, skill suggestions and editing. Tests exercise
 rollback, concurrent saves, archive protection and stale forms against
 isolated SQLite files. Put routable components in `src/Skillscape.Web/Pages/`.
-When T050 replaces the directory entry, remove the member route from
-`TeamDirectory.razor` and preserve its Edit Profile link.
+`MemberProfile.razor` owns the [full profile](../specs/001-skillscape-app/quickstart.md#view-a-member-profile)
+at `/member/{Id:guid}`. Keep the directory's filters and page scoped to the
+viewer's circuit. An open profile refreshes only when that member is saved.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,

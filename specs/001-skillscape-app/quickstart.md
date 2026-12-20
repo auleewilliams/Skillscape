@@ -3,7 +3,8 @@
 The [application foundation](plan.md#application-foundation) includes a .NET 10
 Blazor Server host, MudBlazor components, domain entities and a SQLite schema.
 The [team directory](plan.md#team-directory-t018t029) supports browsing,
-search and filtering. [Profile management](plan.md#self-managed-profiles-t030t045)
+search and filtering. [Member profiles](plan.md#member-profiles-t046t050)
+show every assignment. [Profile management](plan.md#self-managed-profiles-t030t045)
 supports registration and editing through a shared form.
 
 ## Get the code
@@ -29,7 +30,7 @@ dotnet sln Skillscape.sln list
 | --- | --- | --- |
 | [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Profile validation, skill matching, assignment changes, directory ranking and paging |
 | [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | SQLite migrations, constraints, archive visibility, concurrent reads and writes, rollback and catalog reuse |
-| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, routes, filters, paging, profile forms, autocomplete and recovery |
+| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, routes, filters, paging, full profiles, forms, autocomplete and recovery |
 
 ## Build and verify
 
@@ -103,9 +104,28 @@ scratch="$(mktemp -d)" &&
    first. Select **Domain Knowledge** to see the no-results state.
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
-4. Use Tab and Enter to open a member card. Check the skills and follow
-   **Back to directory**. Clear the filters. Keep the host running for the
-   profile walkthrough or stop it with Ctrl+C.
+4. Clear the filters. Keep the host running for the profile walkthroughs
+   or stop it with Ctrl+C.
+
+## View a member profile
+
+Use the [sample directory](#try-the-sample-directory) to check
+[Milestone 05](https://github.com/auleewilliams/Skillscape/milestone/6).
+
+1. Search for `Casey` and select **Technical**. Only the analyst in Operations
+   should appear. Use Tab and Enter to open the card.
+2. Check that the profile shows **SQL** at Intermediate under **Technical**
+   and **Payroll (Example ERP)** at Beginner under **Domain Knowledge**.
+   **Edit Profile** opens this member's form. **Cancel** returns to the same
+   profile without saving.
+3. Follow **Back to directory**. Check that the search and category remain
+   selected. Clear the filters and open the payroll manager's card. Only
+   **Domain Knowledge** should appear, with **Payroll** at Expert.
+4. Open **Sam Example** from the directory. **No skills recorded yet** should
+   appear with an **Add a skill** link to the editor.
+5. Open [an unknown member](https://localhost:7206/member/00000000-0000-0000-0000-000000000000).
+   Check for **Member not found** and a link back to the directory. Archived
+   members show the same message. Neither case offers an edit action.
 
 ## Register and edit a profile
 
@@ -121,7 +141,7 @@ On an empty database, create the first skill by typing its name.
 3. Choose **Add another skill**. Type ` payroll ` and try saving. The duplicate
    warning should leave both rows in place. Change the new name to `Billing`,
    select **Domain Knowledge**, enter `Example billing` as the business
-   application and save. The member entry and the first tab should show
+   application and save. The full profile and the first tab should show
    both assignments without a manual refresh.
 4. Choose **Edit Profile**, remove Billing and choose **Cancel**. Both skills
    should remain. Edit again, remove Billing, change Payroll to **Beginner**

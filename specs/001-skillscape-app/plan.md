@@ -165,7 +165,7 @@ src/
     +-- Components/
     |   +-- Layout/
     |   +-- Directory/
-    |   +-- Profile/             # Shared registration and edit form
+    |   +-- Profile/             # Profile reading, skill sections and shared form
     |   +-- Skills/
     +-- Pages/                   # Routable pages, including TeamDirectory at /
     +-- Program.cs
