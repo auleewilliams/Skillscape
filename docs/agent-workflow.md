@@ -33,10 +33,13 @@ dotnet --info
 dotnet sln Skillscape.sln list
 ```
 
-The solution contains Core, Data and Web with matching test projects. Foundation
-tests check the domain, migrated SQLite schema, host startup and MudBlazor shell.
-The directory and profile workflows still need their own tests. Put routable
-components in `src/Skillscape.Web/Pages/`. T028 replaces `Home.razor` at `/`.
+The solution contains Core, Data and Web with matching test projects. The
+[team directory](../specs/001-skillscape-app/plan.md#team-directory-t018t029)
+has tests for matching and ranking, SQLite visibility and concurrency, host
+routing and component interaction. Use the [sample directory](../specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
+for a local walkthrough. Put routable components in `src/Skillscape.Web/Pages/`.
+When replacing the US1 entry or registration notice, remove the corresponding
+route from `TeamDirectory.razor` or `Registration.razor` to avoid duplicate routes.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,

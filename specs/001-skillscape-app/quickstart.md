@@ -2,7 +2,8 @@
 
 The [application foundation](plan.md#application-foundation) includes a .NET 10
 Blazor Server host, MudBlazor components, domain entities and a SQLite schema.
-The directory, profile forms and search come in later milestones.
+The [team directory](plan.md#team-directory-t018t029) supports browsing,
+search and filtering. Registration and editing come in later milestones.
 
 ## Get the code
 
@@ -25,9 +26,9 @@ dotnet sln Skillscape.sln list
 
 | Application project | Test project | Current checks |
 | --- | --- | --- |
-| [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Domain validation, assignment history, normalization, dependency boundaries |
-| [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | Migrations, indexes, constraints, archived history and relationships in SQLite |
-| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, local assets, routing and bUnit component interactions |
+| [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Domain validation, assignment history, normalization, directory matching, ordering and paging |
+| [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | SQLite migrations, indexes, constraints, archive visibility, ranking and concurrent reads |
+| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, local assets, routes, interactive filters, paging and recovery |
 
 ## Build and verify
 
@@ -56,8 +57,8 @@ dotnet package list --project Skillscape.sln --vulnerable --include-transitive -
 Check the Core package's covered and valid lines in
 `tests/Skillscape.Core.Tests/TestResults/*/coverage.cobertura.xml`. The
 [constitution](../../.specify/memory/constitution.md) requires at least
-80% coverage of business logic. Data tests migrate independent in-memory
-SQLite databases. Host tests use temporary files and verify restart behavior.
+80% coverage of business logic. Tests migrate isolated SQLite databases.
+Host and concurrent access tests use temporary files.
 
 ## Run locally
 
@@ -72,13 +73,38 @@ If the certificate check fails, create a development certificate with
 
 Open [https://localhost:7206](https://localhost:7206) using the default
 [launch profile](../../src/Skillscape.Web/Properties/launchSettings.json).
-The landing page shows **Skillscape** and **Team skills directory**. Use Tab
-and Enter to open **Proficiency levels**. An unknown URL returns a 404 page
-with a link home. Stop the host with Ctrl+C.
+The **Team directory** page shows **Add the first team member** on an empty
+database. **Add Team Member** opens a read-only notice until T043 adds
+registration. An unknown URL returns a 404 page with a link home. Stop the
+host with Ctrl+C.
 
 Keep the host on localhost and use synthetic data only
 until the [authentication and data protection conflict](../../docs/agent-workflow.md#known-document-conflicts)
 is resolved.
+
+## Try the sample directory
+
+Stop any running host first. From the repository root, run these commands
+in a POSIX shell after the Debug build above. The optional [.NET 10 example](examples/DirectorySample.cs)
+creates a separate database in a temporary directory. It refuses to replace
+an existing file. The host never adds these examples at startup.
+
+```sh
+scratch="$(mktemp -d)" &&
+  dotnet run --file specs/001-skillscape-app/examples/DirectorySample.cs -- "$scratch" &&
+  ConnectionStrings__DefaultConnection="Data Source=$scratch/skillscape.db" \
+  dotnet run --project src/Skillscape.Web --no-build
+```
+
+1. Open [the directory](https://localhost:7206). Look for five members,
+   including two named Casey Example with different roles. Sam Example
+   has no skills. Archived Example and the Legacy system skill stay hidden.
+2. Type `sQl`. After a 300 ms pause, three people appear with Zoë Example
+   first. Select **Domain Knowledge** to see the no-results state.
+3. Select **Clear filters**. Choose **Payroll** from **All skills**.
+   Both Caseys appear with the payroll manager first.
+4. Use Tab and Enter to open a member card. Check the skills and follow
+   **Back to directory**. Stop the host with Ctrl+C when finished.
 
 ## SQLite and migrations
 

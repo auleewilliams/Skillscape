@@ -51,7 +51,7 @@ Build a browser-based internal web application that replaces a team skills Excel
   applies migrations once at startup with a separate, short-lived context
   before accepting requests. The default relative SQLite path is resolved
   from the Web content root. Tests override it with isolated databases.
-- T028 replaces the landing page with the directory. The MudBlazor providers and router share the
+- T028 replaced the landing page with the directory. The MudBlazor providers and router share the
   interactive server render mode in `App.razor`. The shell uses a light
   palette and does not subscribe the circuit to system theme changes.
 
@@ -64,15 +64,21 @@ Build a browser-based internal web application that replaces a team skills Excel
   expert finder in T051–T055 remain separate work.
 - [T023's issue](https://github.com/auleewilliams/Skillscape/issues/26)
   proposed injecting the context into Core. That would introduce a cycle.
-  The scoped `TeamMemberService` uses a reader defined in Core. Data projects
-  the active members and assignments into read-only directory records with
-  a fresh context per read. Core applies case-insensitive comparisons,
-  classification and ordering. Web only renders a page of cards at a time.
+  The scoped `TeamMemberService` uses a reader defined in Core. The Data
+  implementation uses a fresh context per read and a deferred SQLite
+  transaction. A read sees committed data without reserving the writer slot.
+- Data projects active profiles with their matching proficiency scores and
+  reads the distinct skill names used by active members. Core applies
+  case-insensitive Unicode name matching and ranks the candidates before
+  paging. Only the resulting 12 cards need assignment details. The directory
+  shows three skills per category initially, prioritizing matches, and can
+  expand the remaining skills inline.
 - Query filters protect both members and assignments. Keep an empty
   directory distinct from a filtered search with no matches. Ignore stale
   completions when the filter changes and keep the inputs available on errors.
 - Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
-  Keep this milestone read-only. Do not insert demo data at startup.
+  Keep this milestone read-only. The [sample directory](quickstart.md#try-the-sample-directory)
+  is a separate local example. Do not insert demo data at startup.
 
 ## Project Structure
 
@@ -84,6 +90,7 @@ specs/001-skillscape-app/
 +-- research.md          # Phase 0 output
 +-- data-model.md        # Phase 1 output
 +-- quickstart.md        # Phase 1 output
++-- examples/            # Optional local walkthrough with synthetic directory data
 +-- contracts/           # Phase 1 output
 |   +-- ui-routes.md
 +-- tasks.md             # Implementation tasks and progress
@@ -96,6 +103,7 @@ src/
 +-- Skillscape.Core/             # Domain entities, enums, application services, interfaces
 |   +-- Entities/
 |   +-- Enums/
+|   +-- Models/
 |   +-- Services/
 |   +-- Interfaces/
 +-- Skillscape.Data/             # EF Core DbContext, migrations, repository implementations
@@ -113,8 +121,8 @@ src/
 
 tests/
 +-- Skillscape.Core.Tests/       # Unit tests for domain logic and application services
-+-- Skillscape.Data.Tests/       # Integration tests for EF Core repositories (SQLite in-memory)
-+-- Skillscape.Web.Tests/        # bUnit component tests for Blazor UI
++-- Skillscape.Data.Tests/       # SQLite in-memory and temporary-file integration tests
++-- Skillscape.Web.Tests/        # bUnit component tests and in-process Web host tests
 
 Directory.Packages.props         # Central Package Management - all NuGet versions declared here
 Directory.Build.props            # Shared MSBuild properties (TreatWarningsAsErrors, Nullable, etc.)

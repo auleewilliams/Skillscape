@@ -72,23 +72,27 @@ the [directory design](plan.md#team-directory-t018t029) and [route contract](con
 
 ### Tests for User Story 1 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T018 [P] [US1] Write unit tests for `TeamMemberService.GetActiveMembersAsync` (returns only non-archived members, ordered by name) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T019 [P] [US1] Write unit tests for `TeamMemberService.SearchByNameAsync` (case-insensitive partial match, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T020 [P] [US1] Write unit tests for `TeamMemberService.FilterByCategoryAsync` (returns members with at least one skill in given category) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T021 [P] [US1] Extend the existing SQLite archive-filter test in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs` to cover the directory reader and archived-only skills
-- [ ] T022 [P] [US1] Write bUnit component test for `TeamDirectory.razor`: renders member cards, search input filters list, empty state shown when no results in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
+- [x] T018 [P] [US1] Write unit tests for `TeamMemberService.GetActiveMembersAsync` (returns only non-archived members, ordered by name) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T019 [P] [US1] Write unit tests for `TeamMemberService.SearchByNameAsync` (case-insensitive partial match, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T020 [P] [US1] Write unit tests for `TeamMemberService.FilterByCategoryAsync` (returns members with at least one skill in given category) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T021 [P] [US1] Extend the existing SQLite archive-filter test in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs` to cover the directory reader and archived-only skills
+- [x] T022 [P] [US1] Write bUnit component test for `TeamDirectory.razor`: renders member cards, search input filters list, empty state shown when no results in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` through a Core-defined persistence interface implemented in Data using a context per operation; add XML doc comments
-- [ ] T024 [US1] Register `TeamMemberService` as scoped in `src/Skillscape.Web/Program.cs`
-- [ ] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
-- [ ] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
-- [ ] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
-- [ ] T028 [US1] Replace `Home.razor` with `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
-- [ ] T029 [US1] Wire live name and skill search in `TeamDirectory.razor` (FR-006), debounce text input (300 ms), combine the exact skill and category filters, call `TeamMemberService` on change and update the list reactively
+- [x] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` through a Core-defined persistence interface implemented in Data using a context per operation; add XML doc comments
+- [x] T024 [US1] Register `TeamMemberService` as scoped in `src/Skillscape.Web/Program.cs`
+- [x] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
+- [x] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
+- [x] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
+- [x] T028 [US1] Replace `Home.razor` with `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
+- [x] T029 [US1] Wire live name and skill search in `TeamDirectory.razor` (FR-006), debounce text input (300 ms), combine the exact skill and category filters, call `TeamMemberService` on change and update the list reactively
 
-**Checkpoint**: User Story 1 fully functional — directory renders, search and filter work, empty state shows correctly
+**Local checkpoint** — The [sample walkthrough](quickstart.md#try-the-sample-directory)
+covers active members, duplicate names, skill ranking and combined filters.
+Tests also cover empty and error states, paging and archive visibility.
+These task checks record local verification. Hosted CI and peer approval
+remain merge requirements.
 
 ---
 

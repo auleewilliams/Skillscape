@@ -5,11 +5,12 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-Phases 1 and 2 (T001–T017) provide the solution, CI workflow, Core entities,
-SQLite mappings and initial migration, and a local MudBlazor shell. The Web
-host migrates its configured file at startup. The landing page is still in
-place. The directory, profile and search workflows come in later phases.
-Check the actual tree at the start of each task.
+Phases 1–3 (T001–T029) provide the solution, CI workflow, domain model,
+SQLite persistence and a read-only MudBlazor directory at `/`. The Web host
+migrates its configured file at startup. The directory links to a read-only
+entry and a registration notice. Replace those destinations in T050 and
+T043 respectively. Profile management and the dedicated expert finder are
+later work. Check the actual tree at the start of each task.
 
 The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
 EF Core 10 with SQLite, and xUnit / bUnit / Moq. Do not introduce a separate SPA,
