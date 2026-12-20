@@ -3,9 +3,11 @@
 Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
-[Milestone 01 – Project Setup](https://github.com/auleewilliams/Skillscape/milestone/2)
-provides the .NET 10 solution, a local Blazor Server host and three test projects.
-The directory, member profiles and SQLite schema are planned for later milestones.
+[Milestone 02 – Application Foundation](https://github.com/auleewilliams/Skillscape/milestone/3)
+adds the member and skill model, SQLite persistence and a MudBlazor shell to the
+[.NET 10 setup](https://github.com/auleewilliams/Skillscape/milestone/2).
+The local landing page explains skill categories and proficiency levels.
+Browsing the directory, managing profiles and searching come in later milestones.
 
 ## Get started
 
@@ -20,8 +22,10 @@ dotnet run --project src/Skillscape.Web --no-build
 ```
 
 Open [https://localhost:7206](https://localhost:7206) to see the landing page.
+The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
-formatting, dependency audits and coverage. Keep this scaffold local while the
+database overrides, EF tooling, dependency audits and coverage.
+Keep the app on localhost and use synthetic data only while the
 [authentication policy](docs/agent-workflow.md#known-document-conflicts) is unresolved.
 
 ## Working in this repository
@@ -43,6 +47,7 @@ formatting, dependency audits and coverage. Keep this scaffold local while the
 | [src/](src/) | Core owns domain logic. Data references Core and uses EF Core with SQLite. Web references both and hosts Blazor Server. |
 | [tests/](tests/) | Core, Data and Web xUnit projects. Web also uses bUnit and an in-process test server. |
 | [Directory.Packages.props](Directory.Packages.props) and [Directory.Build.props](Directory.Build.props) | Central NuGet versions and shared build settings |
+| [dotnet-tools.json](dotnet-tools.json) | Repository-local EF CLI, restored with `dotnet tool restore` |
 | [specs/001-skillscape-app/](specs/001-skillscape-app/) | Feature documents, data model, UI route contract and checklist |
 | [docs/](docs/) | Agent workflow and handoff template |
 | [.specify/](.specify/) and [.claude/skills/](.claude/skills/) | Spec Kit templates, scripts, configuration and Claude skills |

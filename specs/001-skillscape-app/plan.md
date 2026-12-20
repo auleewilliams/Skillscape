@@ -53,7 +53,8 @@ Build a browser-based internal web application that replaces a team skills Excel
   from the Web content root. Tests override it with isolated databases.
 - Keep the local landing page until T028. The app bar and navigation link
   only to implemented routes. The MudBlazor providers and router share the
-  interactive server render mode in `App.razor`.
+  interactive server render mode in `App.razor`. The shell uses a light
+  palette and does not subscribe the circuit to system theme changes.
 
 ## Project Structure
 

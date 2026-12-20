@@ -33,8 +33,8 @@ dotnet --info
 dotnet sln Skillscape.sln list
 ```
 
-The solution contains Core, Data and Web with matching test projects. Phase 1
-tests check dependencies, page rendering and the ASP.NET Core request pipeline.
+The solution contains Core, Data and Web with matching test projects. Foundation
+tests check the domain, migrated SQLite schema, host startup and MudBlazor shell.
 The directory and profile workflows still need their own tests. Put routable
 components in `src/Skillscape.Web/Pages/`. T028 replaces `Home.razor` at `/`.
 
@@ -56,8 +56,9 @@ dotnet format Skillscape.sln --verify-no-changes --no-restore
 dotnet test Skillscape.sln --configuration Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
 ```
 
-`dotnet run --project src/Skillscape.Web` starts the scaffold locally. Do not expose
-it beyond localhost while the authentication conflict below is unresolved.
+`dotnet run --project src/Skillscape.Web` starts the local host and applies pending
+migrations. Do not expose it beyond localhost while the authentication conflict
+below is unresolved.
 
 Restore audits direct and transitive dependencies. Review a failing package
 with `dotnet nuget why Skillscape.sln <package-id>` and update the version in
@@ -65,18 +66,20 @@ with `dotnet nuget why Skillscape.sln <package-id>` and update the version in
 Use `dotnet test Skillscape.sln --list-tests` to inspect test discovery. Verify
 results from all three test projects.
 
-The SQLite package is referenced, but T013–T016 still need to add the context,
-startup configuration and migrations. Once those exist, use the matching EF
-Core 10 CLI only against the intended local development database.
+The Web host resolves the default SQLite file relative to its content root.
+Use the [quickstart](../specs/001-skillscape-app/quickstart.md#sqlite-and-migrations)
+to override the database for a test run. Check the model against the migration
+snapshot with the repository's EF tool.
 
 ```sh
-dotnet ef database update --project src/Skillscape.Data --startup-project src/Skillscape.Web
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes --project src/Skillscape.Data --startup-project src/Skillscape.Web
 ```
 
-Check the connection string and working directory first. A relative SQLite path
-depends on runtime configuration. Never delete or reset a database as a routine
-check. Use the quickstart's coverage command and check the number of executable
-lines before interpreting a coverage percentage.
+Use `Database.MigrateAsync()` in SQLite integration tests so schema changes
+exercise the actual migrations. Keep tests isolated from development data and
+never reset a database as a routine check. For business logic, use the
+quickstart's coverage command and check the number of executable lines.
 
 ## Existing Spec Kit integration
 

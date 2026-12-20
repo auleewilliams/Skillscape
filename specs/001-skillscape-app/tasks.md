@@ -43,18 +43,21 @@ the T014 CLI command. Enable startup migration after T014.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T008 [P] Create `SkillCategory` enum in `src/Skillscape.Core/Enums/SkillCategory.cs` with values: `Technical = 1`, `DomainKnowledge = 2`; add XML doc comments
-- [ ] T009 [P] Create `Proficiency` enum in `src/Skillscape.Core/Enums/Proficiency.cs` with ordered values: `Beginner = 1`, `Intermediate = 2`, `Expert = 3`; add XML doc comments
-- [ ] T010 [P] Create `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`: Id (Guid), Name (string, required), Role (string?), Department (string?), IsArchived (bool, default false), CreatedAt (DateTimeOffset), UpdatedAt (DateTimeOffset), Skills (ICollection<TeamMemberSkill>); add XML doc comments
-- [ ] T011 [P] Create `Skill` entity in `src/Skillscape.Core/Entities/Skill.cs`: Id (Guid), Name (string, normalised), DisplayName (string), Category (SkillCategory), BusinessApplication (string?), CreatedAt (DateTimeOffset), TeamMembers (ICollection<TeamMemberSkill>); add XML doc comments
-- [ ] T012 Create `TeamMemberSkill` join entity in `src/Skillscape.Core/Entities/TeamMemberSkill.cs`: TeamMemberId (Guid, FK), SkillId (Guid, FK), Proficiency (Proficiency), LastUpdatedAt (DateTimeOffset), navigation properties; add XML doc comments
-- [ ] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, matching global filters for active members and their assignments, all six indexes from data-model.md, cascade/restrict delete rules
-- [ ] T014 Add initial EF Core migration: `dotnet ef migrations add InitialCreate --project src/Skillscape.Data --startup-project src/Skillscape.Web`; verify generated migration matches data-model.md schema
-- [ ] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `IDbContextFactory<AppDbContext>` with SQLite configuration from `appsettings.json`, call `db.Database.MigrateAsync()` on a dedicated startup context, register `MudBlazor` services, register application services (to be added per phase)
-- [ ] T016 Create `appsettings.json` connection string in `src/Skillscape.Web/appsettings.json`: `"ConnectionStrings": { "DefaultConnection": "Data Source=skillscape.db" }`
-- [ ] T017 Create `MainLayout.razor` in `src/Skillscape.Web/Components/Layout/MainLayout.razor`: MudBlazor `MudLayout` shell with `MudAppBar` (app title "Skillscape"), `MudNavMenu`, and `MudMainContent`; wire up `MudThemeProvider`, `MudDialogProvider`, `MudSnackbarProvider` in `App.razor`
+- [x] T008 [P] Create `SkillCategory` enum in `src/Skillscape.Core/Enums/SkillCategory.cs` with values: `Technical = 1`, `DomainKnowledge = 2`; add XML doc comments
+- [x] T009 [P] Create `Proficiency` enum in `src/Skillscape.Core/Enums/Proficiency.cs` with ordered values: `Beginner = 1`, `Intermediate = 2`, `Expert = 3`; add XML doc comments
+- [x] T010 [P] Create `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`: Id (Guid), Name (string, required), Role (string?), Department (string?), IsArchived (bool, default false), CreatedAt (DateTimeOffset), UpdatedAt (DateTimeOffset), Skills (ICollection<TeamMemberSkill>); add XML doc comments
+- [x] T011 [P] Create `Skill` entity in `src/Skillscape.Core/Entities/Skill.cs`: Id (Guid), Name (string, normalised), DisplayName (string), Category (SkillCategory), BusinessApplication (string?), CreatedAt (DateTimeOffset), TeamMembers (ICollection<TeamMemberSkill>); add XML doc comments
+- [x] T012 Create `TeamMemberSkill` join entity in `src/Skillscape.Core/Entities/TeamMemberSkill.cs`: TeamMemberId (Guid, FK), SkillId (Guid, FK), Proficiency (Proficiency), LastUpdatedAt (DateTimeOffset), navigation properties; add XML doc comments
+- [x] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, matching global filters for active members and their assignments, all six indexes from data-model.md, cascade/restrict delete rules
+- [x] T014 Add initial EF Core migration: `dotnet ef migrations add InitialCreate --project src/Skillscape.Data --startup-project src/Skillscape.Web`; verify generated migration matches data-model.md schema
+- [x] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `IDbContextFactory<AppDbContext>` with SQLite configuration from `appsettings.json`, call `db.Database.MigrateAsync()` on a dedicated startup context, register `MudBlazor` services, register application services (to be added per phase)
+- [x] T016 Create `appsettings.json` connection string in `src/Skillscape.Web/appsettings.json`: `"ConnectionStrings": { "DefaultConnection": "Data Source=skillscape.db" }`
+- [x] T017 Create `MainLayout.razor` in `src/Skillscape.Web/Components/Layout/MainLayout.razor`: MudBlazor `MudLayout` shell with `MudAppBar` (app title "Skillscape"), `MudNavMenu`, and `MudMainContent`; wire up `MudThemeProvider`, `MudPopoverProvider`, `MudDialogProvider` and `MudSnackbarProvider` in `App.razor`
 
-**Checkpoint**: `dotnet run` starts the app; SQLite database is created; MudBlazor shell renders with no errors
+**Checkpoint**: Run the [local verification steps](quickstart.md#run-locally).
+The host applies `InitialCreate` to a fresh SQLite file, preserves data on restart
+and serves the interactive MudBlazor shell. Task checks record local verification.
+Hosted CI and peer approval remain merge requirements.
 
 ---
 

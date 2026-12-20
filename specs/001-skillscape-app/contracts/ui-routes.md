@@ -2,7 +2,9 @@
 
 **Application:** Skillscape  
 **Stack:** ASP.NET Core 10, Blazor Server, MudBlazor, EF Core + SQLite  
-**Auth:** None (internal team tool)
+**Access** remains limited to local development with synthetic data. The
+[FR-002 policy conflict](../../../docs/agent-workflow.md#known-document-conflicts)
+must be resolved before deployment.
 
 ---
 

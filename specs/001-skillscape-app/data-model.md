@@ -122,7 +122,7 @@ TeamMember  1 ──< TeamMemberSkill >── 1  Skill
 | Case-insensitive skill matching | FR-010 | Before creating a new `Skill`, the application normalises the input (trim, lower-case) and queries `Skill.Name`. If a match exists, the existing skill is reused; no new row is inserted. |
 | Search ordering by proficiency | FR-012 | Skill-search results must be ordered by `Proficiency` descending (`Expert` first, then `Intermediate`, then `Beginner`). Use the `Proficiency` ordinal value for the `ORDER BY` clause. |
 | `TeamMember.Name` non-empty | — | Must be non-empty and non-whitespace after trimming. Enforced at the application layer before EF Core persists the record. |
-| `Skill.Name` / `Skill.DisplayName` non-empty | — | Both fields must be non-empty and non-whitespace after trimming. `DisplayName` is set from the raw user input; `Name` is its normalised form. |
+| `Skill.Name` / `Skill.DisplayName` non-empty | — | Both fields must be non-empty after trimming. `DisplayName` retains the first spelling with surrounding whitespace removed. `Name` is its invariant lower-case form. |
 | Archived member visibility | — | Queries for members and assignments must filter `IsArchived = false` unless the caller explicitly opts in to see archived members. |
 
 ---
