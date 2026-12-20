@@ -73,4 +73,19 @@ public sealed class DirectoryQuery
             .ToArray();
         return new DirectoryResult(members, skillNames, active.Length, matches.Length, current);
     }
+
+    /// <summary>Put the exact selection and highest rated text matches first on each card.</summary>
+    public DirectoryResult WithSkills(DirectoryResult page, ILookup<Guid, DirectorySkill> assignments)
+    {
+        var members = page.Members.Select(member => member with
+        {
+            Skills = assignments[member.Id]
+                .OrderByDescending(skill => skill.Name == _selected)
+                .ThenByDescending(skill => _fragment is not null && skill.Name.Contains(_fragment, StringComparison.Ordinal)
+                    ? skill.Proficiency : (Proficiency?)null)
+                .ThenBy(skill => skill.Name, StringComparer.Ordinal)
+                .ToArray()
+        }).ToArray();
+        return page with { Members = members };
+    }
 }

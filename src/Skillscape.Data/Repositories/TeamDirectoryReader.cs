@@ -39,10 +39,6 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
         }).ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var byMember = rows.ToLookup(row => row.TeamMemberId, row => row.Skill);
-        return page with
-        {
-            Members = page.Members.Select(member => member with { Skills = byMember[member.Id].ToArray() }).ToArray()
-        };
+        return query.WithSkills(page, rows.ToLookup(row => row.TeamMemberId, row => row.Skill));
     }
 }

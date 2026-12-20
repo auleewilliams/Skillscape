@@ -177,6 +177,10 @@ main .mud-button {
     margin-top: 2rem;
 }
 
+.directory-pages .mud-button {
+    min-height: 2rem;
+}
+
 .directory-empty {
     padding: clamp(2rem, 7vw, 4rem) 1rem;
     text-align: center;
@@ -198,6 +202,9 @@ main .mud-button {
 }
 
 .directory-count {
+    display: flex;
+    justify-content: space-between;
+    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
     margin-bottom: 0.875rem;
     font-size: 0.9375rem;
     font-weight: 600;
@@ -236,6 +243,14 @@ main > .member-card {
 
 .member-identity[href]:hover::after {
     box-shadow: 0 0 0 1px var(--accent), 0 3px 12px #173f4f12;
+}
+
+.member-card .show-skills {
+    position: relative;
+    z-index: 1;
+    font-size: 0.875rem;
+    margin: 0.25rem 0 -0.5rem -0.5rem;
+    min-height: 2.25rem;
 }
 
 .member-heading {
@@ -369,6 +384,14 @@ a {
 }
 
 @media (max-width: 24rem) {
+    .directory-pages {
+        gap: 0;
+    }
+
+    .directory-pages .mud-pagination-item > * {
+        margin-inline: 0;
+    }
+
     .brand {
         gap: 0.4rem;
         font-size: 1.1rem;

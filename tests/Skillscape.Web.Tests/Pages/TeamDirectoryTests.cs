@@ -87,6 +87,30 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("SQL", Assert.Single(page.FindComponents<SkillChip>()).Markup);
     }
 
+    /// <summary>A large card remains scannable and expands in place, with searched skills visible up front.</summary>
+    [Fact]
+    public async Task Long_skill_lists_expand_and_collapse_without_navigating()
+    {
+        var technical = Enumerable.Range(1, 8).Select(i => Sql with { DisplayName = $"Skill {i}" });
+        var member = Member("River", [.. technical, Payroll]);
+        var page = Show(member);
+        Assert.Equal(4, page.FindComponents<SkillChip>().Count);
+        var toggle = page.Find(".member-card button[aria-expanded]");
+        Assert.Equal("false", toggle.GetAttribute("aria-expanded"));
+        toggle.Click();
+        Assert.Equal("true", toggle.GetAttribute("aria-expanded"));
+        Assert.Equal(9, page.FindComponents<SkillChip>().Count);
+        toggle.Click();
+        Assert.Equal(4, page.FindComponents<SkillChip>().Count);
+
+        await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("Skill 8"));
+        Assert.Contains("Skill 8", page.FindComponents<SkillChip>()[0].Markup);
+        Assert.Contains("Payroll", page.FindComponents<SkillChip>()[^1].Markup);
+        page.Render(parameters => parameters.Add(p => p.MemberId, member.Id));
+        Assert.Equal(9, page.FindComponents<SkillChip>().Count);
+        Assert.Empty(page.FindAll(".member-card button"));
+    }
+
     /// <summary>The real input debounces consecutive edits and the latest query controls the cards.</summary>
     [Fact]
     public void Search_filters_by_partial_name_or_skill_and_can_be_cleared()
@@ -204,6 +228,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var pagination = page.FindComponent<MudPagination>();
         Assert.Equal(12, page.FindComponents<MemberCard>().Count);
         await page.InvokeAsync(() => pagination.Instance.SelectedChanged.InvokeAsync(3));
+        Assert.Contains("Page 3 of 3", page.Find("[role=status][tabindex='-1']").TextContent);
         Assert.Contains("Person 25", Assert.Single(page.FindComponents<MemberCard>()).Markup);
         var category = page.FindComponent<CategoryFilter>();
         await page.InvokeAsync(() => category.Instance.ValueChanged.InvokeAsync(SkillCategory.Technical));

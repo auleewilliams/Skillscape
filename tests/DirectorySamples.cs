@@ -35,9 +35,6 @@ internal static class DirectorySamples
         var skills = assignments.Where(link => query.Category is null || link.Skill.Category == query.Category)
             .ToLookup(link => link.TeamMemberId, link => new DirectorySkill(link.Skill.Name, link.Skill.DisplayName,
                 link.Skill.Category, link.Proficiency, link.Skill.BusinessApplication));
-        return page with
-        {
-            Members = page.Members.Select(member => member with { Skills = skills[member.Id].ToArray() }).ToArray()
-        };
+        return query.WithSkills(page, skills);
     }
 }

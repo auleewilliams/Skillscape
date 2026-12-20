@@ -92,7 +92,14 @@ else if (_result is { } result)
     }
     else
     {
-        <p class="directory-count" role="status">@result.MatchCount @(result.MatchCount == 1 ? "member" : "members")</p>
+        var pageCount = 1 + (result.MatchCount - 1) / PageSize;
+        <p class="directory-count" role="status" tabindex="-1" @ref="_resultsHeading">
+            <span>@result.MatchCount @(result.MatchCount == 1 ? "member" : "members")</span>
+            @if (pageCount > 1)
+            {
+                <span>Page @result.Page of @pageCount</span>
+            }
+        </p>
         <MudGrid Spacing="4">
             @foreach (var member in result.Members)
             {
@@ -101,9 +108,9 @@ else if (_result is { } result)
                 </MudItem>
             }
         </MudGrid>
-        @if (result.MatchCount > PageSize)
+        @if (pageCount > 1)
         {
-            <MudPagination Count="@(1 + (result.MatchCount - 1) / PageSize)" Color="Color.Primary"
+            <MudPagination Count="@pageCount" Color="Color.Primary" BoundaryCount="1" MiddleCount="1"
                            Selected="_page" SelectedChanged="ChangePageAsync" Class="directory-pages" />
         }
     }
@@ -113,6 +120,8 @@ else if (_result is { } result)
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
+    private ElementReference _resultsHeading;
+    private bool _focusResults;
     private DirectoryResult? _result;
     private string? _search;
     private string? _skill;
@@ -130,6 +139,19 @@ else if (_result is { } result)
     /// <inheritdoc />
     protected override Task OnParametersSetAsync() => LoadAsync();
 
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusResults && !_loading)
+        {
+            _focusResults = false;
+            if (!_failed && !MemberId.HasValue && _result?.MatchCount > 0)
+            {
+                await _resultsHeading.FocusAsync();
+            }
+        }
+    }
+
     private Task ClearFiltersAsync()
     {
         _search = null;
@@ -138,10 +160,16 @@ else if (_result is { } result)
         return FiltersChangedAsync();
     }
 
-    private Task FiltersChangedAsync() => ChangePageAsync(1);
+    private Task FiltersChangedAsync()
+    {
+        _focusResults = false;
+        _page = 1;
+        return LoadAsync();
+    }
 
     private Task ChangePageAsync(int page)
     {
+        _focusResults = true;
         _page = page;
         return LoadAsync();
     }

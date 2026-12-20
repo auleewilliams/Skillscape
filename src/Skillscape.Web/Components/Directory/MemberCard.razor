@@ -21,23 +21,41 @@
         {
             <p class="no-skills">No skills recorded yet</p>
         }
-        @foreach (var group in Member.Skills.GroupBy(skill => skill.Category).OrderBy(group => group.Key))
+        else
         {
-            <div class="skill-group">
-                <h3>@(group.Key == SkillCategory.Technical ? "Technical" : "Domain Knowledge")</h3>
-                <div class="skill-list">
-                    @foreach (var skill in group.OrderBy(skill => skill.Name, StringComparer.Ordinal))
-                    {
-                        <SkillChip @key="skill.Name" Skill="skill" />
-                    }
-                </div>
+            var groups = Member.Skills.GroupBy(skill => skill.Category).OrderBy(group => group.Key).ToArray();
+            @if (LinkToEntry && groups.Any(group => group.Count() > SkillsPerCategory))
+            {
+                var action = _expanded ? "Show fewer skills" : $"Show all {Member.Skills.Count} skills";
+                <MudButton Class="show-skills" Color="Color.Primary" Size="Size.Small"
+                           EndIcon="@(_expanded ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.ExpandMore)"
+                           aria-expanded="@(_expanded ? "true" : "false")" aria-controls="@($"skills-{Member.Id}")"
+                           aria-label="@($"{action} for {Member.Name}")" OnClick="@(() => _expanded = !_expanded)">
+                    @action
+                </MudButton>
+            }
+            <div id="@($"skills-{Member.Id}")">
+                @foreach (var group in groups)
+                {
+                    <div class="skill-group">
+                        <h3>@(group.Key == SkillCategory.Technical ? "Technical" : "Domain Knowledge")</h3>
+                        <div class="skill-list">
+                            @foreach (var skill in LinkToEntry && !_expanded ? group.Take(SkillsPerCategory) : group)
+                            {
+                                <SkillChip @key="skill.Name" Skill="skill" />
+                            }
+                        </div>
+                    </div>
+                }
             </div>
         }
     </div>
 </MudPaper>
 
 @code {
+    private const int SkillsPerCategory = 3;
     private static readonly string[] AvatarColors = ["mint", "lilac", "apricot", "sky"];
+    private bool _expanded;
 
     /// <summary>The active member and the skills visible with the current filters.</summary>
     [Parameter, EditorRequired]

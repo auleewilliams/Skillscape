@@ -105,6 +105,22 @@ public sealed class TeamMemberServiceTests
         Assert.Empty((await service.BrowseAsync(skillName: "sq")).Members);
     }
 
+    /// <summary>Selected and matching skills stay visible in a compact list, including the highest ranked match.</summary>
+    [Fact]
+    public async Task BrowseAsync_orders_skills_for_each_card_by_relevance_then_name()
+    {
+        var service = Create(Member("Alex", Sql, Sql with { DisplayName = "Azure" },
+            Sql with { DisplayName = "PostgreSQL", Proficiency = Proficiency.Expert },
+            Sql with { DisplayName = "TypeScript" }));
+
+        var result = await service.BrowseAsync("sql", skillName: "TypeScript");
+
+        Assert.Equal(["TypeScript", "PostgreSQL", "SQL", "Azure"],
+            Assert.Single(result.Members).Skills.Select(skill => skill.DisplayName));
+        var unfiltered = Assert.Single(await service.GetActiveMembersAsync());
+        Assert.Equal(["Azure", "PostgreSQL", "SQL", "TypeScript"], unfiltered.Skills.Select(skill => skill.DisplayName));
+    }
+
     /// <summary>An empty directory and an unmatched query have different active counts.</summary>
     [Fact]
     public async Task BrowseAsync_distinguishes_empty_and_filtered_results()
