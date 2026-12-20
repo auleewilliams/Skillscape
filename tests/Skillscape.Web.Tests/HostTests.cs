@@ -37,6 +37,8 @@ public sealed class HostTests : IDisposable
             Assert.NotSame(writer, reader);
             Assert.NotEmpty(await reader.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await reader.Database.GetPendingMigrationsAsync());
+            Assert.Equal(1, await reader.Database.SqlQueryRaw<int>(
+                "SELECT foreign_keys AS Value FROM pragma_foreign_keys").SingleAsync());
             writer.TeamMembers.Add(member);
             Assert.Empty(reader.ChangeTracker.Entries());
             await writer.SaveChangesAsync();
