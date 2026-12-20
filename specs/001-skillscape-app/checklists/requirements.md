@@ -24,18 +24,25 @@
 
 ## Feature Readiness
 
+- [ ] Resolve the [access policy conflict](#access-policy) between FR-002 and the constitution.
 - [x] All functional requirements have clear acceptance criteria
 - [x] User scenarios cover primary flows
 - [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] No implementation details leak into specification
 
-## Notes
+## Access policy
 
-All checklist items pass. Specification has been clarified through a structured Q&A session. All ambiguities resolved:
-- **Authentication**: Not required — open internal tool replacing an Excel spreadsheet
-- **Skill entry**: Hybrid free-text with autocomplete from existing skills in the system
-- **Member removal**: Archive (hidden from directory, data retained)
-- **Admin role**: None — open self-registration, no special roles
-- **Endorsement**: Self-declared only, no peer verification
+[FR-002](../spec.md#functional-requirements) proposes registration without a
+login or administrator approval. The [constitution](../../../.specify/memory/constitution.md#security--data-standards)
+requires authentication and authorisation at the application boundary and
+encryption of sensitive data at rest and in transit.
 
-Specification is ready for `/speckit.plan`.
+Until the team [resolves the conflict](../../../docs/agent-workflow.md#known-document-conflicts),
+run Skillscape only on localhost with synthetic data. Do not deploy it or
+use real personnel data.
+
+## Other decisions
+
+- Members can enter a new skill or choose an existing one from suggestions.
+- Archiving a member hides them from the directory and preserves their data.
+- Members declare their own skills without peer verification.

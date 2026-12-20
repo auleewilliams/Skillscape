@@ -2,7 +2,8 @@
 
 **Feature Branch**: `001-skillscape-app`  
 **Created**: 2026-04-08  
-**Status**: Clarified  
+**Status**: Clarified with an [open decision on access](checklists/requirements.md#access-policy)
+
 **Input**: User description: "Build an application for showing what skills are in your team. Weather it be technical skills or what domain knowledge a team member has of applications in the business"
 
 ## User Scenarios & Testing *(mandatory)*
@@ -28,7 +29,7 @@ A manager or team member opens the application and sees a searchable directory o
 
 ### User Story 2 - Self-Manage My Skills Profile (Priority: P2)
 
-A team member adds themselves to the application and manages their own skills profile — no login or admin approval required. They can add skills using a free-text field with autocomplete suggestions drawn from skills already in the system, assign a proficiency level and category to each, and remove skills that are no longer relevant. Their updates are immediately visible to the rest of the team in the directory.
+Under the [proposed access policy](checklists/requirements.md#access-policy), a team member registers without a login or administrator approval and manages their own skills profile. They can add skills using a free-text field with autocomplete suggestions drawn from skills already in the system, assign a proficiency level and category to each, and remove skills that are no longer relevant. Their updates are immediately visible to the rest of the team in the directory.
 
 **Why this priority**: Self-management keeps the skill data accurate and up to date without placing the burden on anyone else. Open self-registration (no authentication) removes friction and mirrors the low-barrier nature of the current Excel spreadsheet it replaces.
 
@@ -46,7 +47,7 @@ A team member adds themselves to the application and manages their own skills pr
 
 ### User Story 3 - View Individual Team Member Profile (Priority: P3)
 
-A user selects a specific team member and sees their full profile: all skills listed with proficiency levels, the applications or business domains they are knowledgeable in, and any notes about their expertise.
+A user opens a team member's profile and sees all their skills grouped by category, even when the directory is filtered. Each skill shows its proficiency level and any associated business application. Free-text expertise notes are outside the scope of this story.
 
 **Why this priority**: Provides deeper context beyond the directory view, helping teams make informed decisions when assigning work or identifying mentors.
 
@@ -125,8 +126,7 @@ A manager needs to find out who on the team has knowledge of a particular applic
 ## Assumptions
 
 - The application is intended for use within a single organisation or team — multi-tenancy (supporting multiple separate organisations) is out of scope for v1
-- No authentication or login is required — this application replaces an Excel spreadsheet and intentionally has no access barrier for internal use
-- There is no admin role; any user can add a new team member profile and manage their own skills
+- The proposed access model assumes any user can register without a login and manage their own skills. It defines no administrator role. The [access policy decision](checklists/requirements.md#access-policy) remains open.
 - Team members are identified by their name; the system must handle duplicate names (e.g., by showing role or department to distinguish them)
 - Archived team members are hidden from the active directory but their data is retained (not permanently deleted)
 - Skills are entirely self-declared; there is no peer endorsement or verification mechanism
