@@ -1,0 +1,88 @@
+@page "/member/{Id:guid}/edit"
+@implements IDisposable
+@inject TeamMemberService Members
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Edit Profile | Skillscape</PageTitle>
+<MudLink Href="@($"/member/{Id}")" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to profile</MudLink>
+<h1>Edit Profile</h1>
+
+@if (_pending is not null)
+{
+    <div class="directory-loading" role="status">
+        <MudProgressCircular Indeterminate Size="Size.Small" Color="Color.Primary" aria-hidden="true" />
+        Loading profile…
+    </div>
+}
+else if (_failed)
+{
+    <MudAlert Severity="Severity.Error" role="alert">
+        We couldn’t load this profile. Please try again.
+        <MudButton Color="Color.Inherit" OnClick="LoadAsync">Retry</MudButton>
+    </MudAlert>
+}
+else if (_member is not null)
+{
+    <ProfileForm @key="_member" Member="_member" Reload="LoadAsync" />
+}
+else
+{
+    <p role="status">Member not found</p>
+    <MudLink Href="/">Back to directory</MudLink>
+}
+
+@code {
+    private TeamMember? _member;
+    private CancellationTokenSource? _pending;
+    private bool _failed;
+
+    /// <summary>Identity of the member whose active profile should be edited.</summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _pending?.Cancel();
+        using var request = new CancellationTokenSource();
+        _pending = request;
+        _failed = false;
+        try
+        {
+            var member = await Members.GetMemberForEditAsync(Id, request.Token);
+            if (!request.IsCancellationRequested)
+            {
+                _member = member;
+            }
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+        finally
+        {
+            if (_pending == request)
+            {
+                _pending = null;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Wait until the interactive circuit can carry the notice across navigation.
+        if (_pending is null && !_failed && _member is null)
+        {
+            Snackbar.Add("Member not found", Severity.Warning, options => options.CloseAfterNavigation = false);
+            Navigation.NavigateTo("/", replace: true);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _pending?.Cancel();
+}

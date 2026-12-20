@@ -1,6 +1,5 @@
 @page "/"
 @page "/member/{MemberId:guid}"
-@using Skillscape.Core.Entities
 @implements IDisposable
 @inject TeamMemberService Members
 
@@ -9,7 +8,14 @@
 @if (MemberId.HasValue)
 {
     <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
-    <h1>Team member</h1>
+    <div class="directory-heading member-entry-heading">
+        <h1>Team member</h1>
+        @if (!_loading && !_failed && _result?.Members.Count == 1)
+        {
+            <MudButton Href="@($"/member/{MemberId}/edit")" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                       StartIcon="@Icons.Material.Outlined.Edit">Edit Profile</MudButton>
+        }
+    </div>
 }
 else
 {

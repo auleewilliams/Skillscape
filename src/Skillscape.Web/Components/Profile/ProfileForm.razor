@@ -1,0 +1,265 @@
+@implements IDisposable
+@inject TeamMemberService Members
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudForm Class="profile-form" aria-label="Member profile" Disabled="_saving">
+    @if (_saveError is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert">
+            @_saveError
+            @if (_conflict)
+            {
+                <MudButton Color="Color.Inherit" OnClick="Reload">Reload profile</MudButton>
+            }
+        </MudAlert>
+    }
+
+    <MudPaper Class="profile-section" Outlined Elevation="0" role="group" aria-labelledby="details-heading">
+        <h2 id="details-heading"><MudIcon Icon="@Icons.Material.Outlined.Person" aria-hidden="true" />Member details</h2>
+        <div class="profile-details">
+            <MudTextField T="string" @ref="_nameField" @bind-Value="_name" @bind-Value:after="NameChanged"
+                          Label="Name" aria-label="Name" Required RequiredError="Enter a name." Immediate
+                          OnBlur="CheckNameAsync" MaxLength="@ProfileText.MaxLength" Error="@(_nameError is not null)"
+                          ErrorText="@_nameError" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField T="string" @bind-Value="_role" Label="Role (optional)" aria-label="Role" Immediate
+                          MaxLength="@ProfileText.MaxLength" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <MudTextField T="string" @bind-Value="_department" Label="Department (optional)" aria-label="Department" Immediate
+                          MaxLength="@ProfileText.MaxLength" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </div>
+        @if (_nameNotice is not null)
+        {
+            <p class="field-note" role="status">@_nameNotice</p>
+        }
+    </MudPaper>
+
+    <MudPaper Class="profile-section" Outlined Elevation="0" role="group" aria-labelledby="skills-heading">
+        <h2 id="skills-heading"><MudIcon Icon="@Icons.Material.Outlined.WorkspacePremium" aria-hidden="true" />Skills</h2>
+        @if (_rows.Count == 0)
+        {
+            <p role="status">No skills added yet. You can save this profile without skills.</p>
+        }
+        else
+        {
+            <p>Choose a suggested skill or type a new one. Set your proficiency for each skill.</p>
+            @for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                <SkillEntryRow @key="row" Draft="row" Number="@(i + 1)" Disabled="_saving"
+                               ExcludedNames="@_rows.Where(other => other != row).Select(other => other.Name)"
+                               Remove="@(() => RemoveRowAsync(row))" />
+            }
+        }
+        <MudButton @ref="_addSkill" Class="add-skill" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
+                   Disabled="_saving" OnClick="@(() => _rows.Add(new SkillDraft { FocusRequested = true }))">
+            @(_rows.Count == 0 ? "Add a skill" : "Add another skill")
+        </MudButton>
+    </MudPaper>
+
+    <div class="profile-actions">
+        <MudButton Href="@(Member is null ? "/" : $"/member/{Member.Id}")" Disabled="_saving">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="SaveAsync" Disabled="@(_saving || _conflict)"
+                   StartIcon="@Icons.Material.Outlined.Check">@(_saving ? "Saving…" : "Save")</MudButton>
+    </div>
+</MudForm>
+
+@code {
+    private readonly List<SkillDraft> _rows = [];
+    private readonly CancellationTokenSource _lifetime = new();
+    private MudTextField<string>? _nameField;
+    private MudButton _addSkill = null!;
+    private string _name = "";
+    private string? _role;
+    private string? _department;
+    private string? _nameError;
+    private string? _nameNotice;
+    private string? _saveError;
+    private bool _saving;
+    private bool _conflict;
+
+    /// <summary>Profile to edit, or null when registering a new member.</summary>
+    [Parameter]
+    public TeamMember? Member { get; set; }
+
+    /// <summary>Discards a stale draft at the user's request and loads the latest version.</summary>
+    [Parameter]
+    public EventCallback Reload { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (Member is null)
+        {
+            _rows.Add(new SkillDraft());
+            return;
+        }
+
+        _name = Member.Name;
+        _role = Member.Role;
+        _department = Member.Department;
+        foreach (var link in Member.Skills.OrderBy(link => link.Skill.Name, StringComparer.Ordinal))
+        {
+            var row = new SkillDraft { Proficiency = link.Proficiency };
+            row.Select(link.Skill);
+            _rows.Add(row);
+        }
+    }
+
+    private void NameChanged()
+    {
+        _nameError = null;
+        _nameNotice = null;
+    }
+
+    private async Task RemoveRowAsync(SkillDraft row)
+    {
+        var index = _rows.IndexOf(row);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _rows.RemoveAt(index);
+        if (index < _rows.Count)
+        {
+            _rows[index].FocusRequested = true;
+        }
+        else
+        {
+            await _addSkill.FocusAsync();
+        }
+    }
+
+    private async Task CheckNameAsync()
+    {
+        var name = _name.Trim();
+        if (name.Length is 0 or > ProfileText.MaxLength)
+        {
+            return;
+        }
+
+        try
+        {
+            var matches = await Members.SearchByNameAsync(name, _lifetime.Token);
+            if (name == _name.Trim() && matches.Any(m => m.Id != Member?.Id && m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            {
+                _nameNotice = "A member with this name already exists. A role or department can help tell you apart.";
+            }
+        }
+        catch (Exception) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (name == _name.Trim())
+            {
+                _nameNotice = "We couldn’t check for matching names. You can still save this profile.";
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || _conflict)
+        {
+            return;
+        }
+
+        _saveError = null;
+        if (!Validate())
+        {
+            if (_nameError is not null && _nameField is not null)
+            {
+                await _nameField.FocusAsync();
+            }
+            else if (_rows.FirstOrDefault(row => row.Error is not null) is { } invalid)
+            {
+                invalid.FocusRequested = true;
+            }
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            var skills = _rows.Select(row => row.ToInput()).ToArray();
+            var saved = Member is null
+                ? await Members.AddMemberAsync(_name, _role, _department, skills, _lifetime.Token)
+                : await Members.UpdateMemberAsync(Member.Id, Member.UpdatedAt, _name, _role, _department, skills, _lifetime.Token);
+            if (!_lifetime.IsCancellationRequested)
+            {
+                Navigation.NavigateTo($"/member/{saved.Id}");
+            }
+        }
+        catch (Exception) when (_lifetime.IsCancellationRequested) { }
+        catch (DuplicateSkillException)
+        {
+            WarnDuplicate();
+        }
+        catch (MemberNotFoundException)
+        {
+            Snackbar.Add("Member not found", Severity.Warning, options => options.CloseAfterNavigation = false);
+            Navigation.NavigateTo("/", replace: true);
+        }
+        catch (ProfileConflictException)
+        {
+            _conflict = true;
+            _saveError = "This profile changed while you were editing. Copy your changes, reload the profile and apply them again.";
+        }
+        catch (Exception)
+        {
+            _saveError = "We couldn’t save this profile. Your changes are still here. Please try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private bool Validate()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _nameError = "Enter a name.";
+        }
+
+        if (new[] { _name, _role, _department }.Any(value => value?.Trim().Length > ProfileText.MaxLength))
+        {
+            _saveError = $"Use at most {ProfileText.MaxLength} characters in each field.";
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var duplicate = false;
+        foreach (var row in _rows)
+        {
+            row.Error = null;
+            if (string.IsNullOrWhiteSpace(row.Name))
+            {
+                row.Error = "Enter a skill name or remove this row.";
+            }
+            else if (row.Name.Trim().Length > ProfileText.MaxLength || row.BusinessApplication?.Trim().Length > ProfileText.MaxLength)
+            {
+                row.Error = $"Use at most {ProfileText.MaxLength} characters in each field.";
+            }
+            else if (!names.Add(Skill.NormalizeName(row.Name)))
+            {
+                duplicate = true;
+                row.Error = "You've already added this skill";
+            }
+        }
+
+        if (duplicate)
+        {
+            WarnDuplicate();
+        }
+
+        return _nameError is null && _saveError is null && _rows.All(row => row.Error is null);
+    }
+
+    private void WarnDuplicate() => Snackbar.Add("You've already added this skill", Severity.Warning);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

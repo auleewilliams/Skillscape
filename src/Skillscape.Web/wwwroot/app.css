@@ -215,8 +215,7 @@ main .mud-button {
     font-weight: 600;
 }
 
-main > .member-card {
-    margin-top: 1.5rem;
+main > .member-card, .member-entry-heading {
     max-width: 40rem;
 }
 
@@ -412,5 +411,142 @@ a {
 
     .primary-nav .mud-nav-link-text {
         margin-inline-start: 0;
+    }
+}
+
+/* Registration and profile editing share the same fields and actions. */
+.profile-form {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.5rem;
+    --mud-palette-lines-inputs: #778c96;
+    --mud-palette-error: #ae2835;
+}
+
+.profile-section {
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+    border-radius: 1rem;
+    box-shadow: 0 2px 5px #173f4f06;
+    min-width: 0;
+}
+
+.profile-section h2 {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font-size: 1.125rem;
+    font-weight: 650;
+}
+
+.profile-section h2 .mud-icon-root {
+    color: var(--accent);
+}
+
+.profile-section p, .assigned-category {
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+.profile-section h2 + p {
+    margin-top: 0.35rem;
+}
+
+.profile-details, .skill-entry {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+}
+
+.profile-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 1.25rem;
+}
+
+.profile-section .mud-input-control.mud-input-control-margin-dense {
+    min-width: 0;
+    margin: 0;
+}
+
+.profile-section .field-note {
+    margin-top: 0.75rem;
+    color: #844610;
+}
+
+.skill-entry {
+    grid-template-columns: minmax(0, 1.4fr) minmax(13rem, 1fr) minmax(11rem, 0.85fr) auto;
+    padding-block: 1.25rem;
+}
+
+.skill-entry + .skill-entry {
+    border-top: 1px solid var(--border);
+}
+
+.skill-entry .business-application {
+    grid-column: 1 / 3;
+}
+
+.assigned-skill, .assigned-category {
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+    overflow-wrap: anywhere;
+}
+
+.assigned-skill .skill-chip {
+    font-size: 0.9375rem;
+    padding: 0.45rem 0.75rem;
+}
+
+.skill-entry .remove-skill {
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--muted);
+}
+
+.skill-entry .remove-skill:hover {
+    color: var(--mud-palette-error);
+    background: #fceced;
+}
+
+.profile-section .add-skill {
+    margin-inline-start: -0.5rem;
+    min-height: 2.5rem;
+}
+
+.profile-section p + .add-skill {
+    margin-top: 0.75rem;
+}
+
+.profile-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+}
+
+.profile-actions .mud-button {
+    min-width: 6.5rem;
+}
+
+@media (max-width: 48rem) {
+    .profile-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .skill-entry {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.875rem;
+    }
+
+    .skill-entry .business-application, .skill-entry > :not(.remove-skill) {
+        grid-column: 1;
+    }
+
+    .skill-entry .remove-skill {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .assigned-category {
+        min-height: auto;
     }
 }
