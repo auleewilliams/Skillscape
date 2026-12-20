@@ -26,8 +26,8 @@ must be resolved before deployment.
 route constraint (`@page "/member/{Id:guid}"`, `@page "/member/{Id:guid}/edit"`), so
 the literal `/member/new` never matches the profile route. A value that is not a
 valid `Guid` matches no member route and falls through to the application's
-not-found handling; a well-formed `Guid` with no matching member shows the page's
-"Member not found" state.
+not-found handling. A missing or archived member shows "Member not found"
+on the profile or returns the editor to the directory with that notice.
 
 **Breadcrumbs / Back Links**
 
@@ -69,9 +69,8 @@ using their role, department and unique profile link.
 - → `/member/{id}` (click any member)
 - → `/member/new` (Add Team Member button)
 
-During US1, these links open a read-only directory entry and a notice about
-registration with a link back. T043 supplies the creation form. T050 supplies
-the full profile and edit link. The contracts below describe those later workflows.
+The current directory entry includes the Edit Profile link. T050 will replace
+the entry with the dedicated profile page.
 
 **Empty / Error States:**
 | Condition | Display |
@@ -93,8 +92,13 @@ Register a new team member. Captures name and an initial set of skills. On succe
 - Existing skill names (for autocomplete / tag suggestions when adding skills)
 
 **Key Interactions:**
-- Name field (required, text input)
-- Skills input — type-ahead autocomplete; accepts existing skills or free-text to create new ones; displayed as removable chips
+- Name (required), role and department (both optional), each up to 200 characters
+- Start with one skill row. Add or remove rows as needed. A member may have
+  zero skills. Enter a new skill or choose a prefix suggestion from active
+  members. Omit names already in the form from suggestions.
+- Show selected skills as removable chips. Choose proficiency for each skill.
+  Choose a category for new skills and optionally specify a business application
+  for Domain Knowledge. Reuse existing catalog details without changing them.
 - "Save" button — validates and submits the form
 - "Cancel" / breadcrumb back link — returns to Team Directory without saving
 
@@ -107,7 +111,8 @@ Register a new team member. Captures name and an initial set of skills. On succe
 |---|---|
 | Name left blank | Inline validation error on the name field |
 | Duplicate name | Inline warning: "A member with this name already exists" (non-blocking — allow save) |
-| Save fails (server error) | Error alert above the form; form data preserved |
+| Duplicate skill after trimming and normalizing case | Warn "You've already added this skill" and keep the form open |
+| Save fails (server error) | Error alert above the form, form data preserved and no partial save |
 
 ---
 
@@ -159,10 +164,10 @@ Edit an existing team member's profile — add new skills, remove existing skill
 - Existing skill names across all members (for autocomplete suggestions)
 
 **Key Interactions:**
-- Name field — editable, pre-filled with current name
+- Name, role and department — editable, pre-filled with current details
 - Skills input — type-ahead autocomplete; existing skills shown as removable chips; new skills can be added
 - Remove chip (×) — removes a skill from the member's profile
-- "Save" button — validates and persists changes
+- "Save" button — applies the same validation and duplicate warnings as registration and saves all changes together
 - "Cancel" / breadcrumb back link — discards changes and returns to profile view
 
 **Navigation:**
@@ -172,7 +177,7 @@ Edit an existing team member's profile — add new skills, remove existing skill
 **Empty / Error States:**
 | Condition | Display |
 |---|---|
-| `id` not found | "Member not found" message with a link back to Team Directory |
+| `id` not found or archived | Return to Team Directory and show "Member not found" |
 | Name cleared / blank | Inline validation error on the name field |
 | Save fails (server error) | Error alert above the form; unsaved edits preserved |
 | Concurrent edit conflict | Error alert advising the user to reload and re-apply changes |

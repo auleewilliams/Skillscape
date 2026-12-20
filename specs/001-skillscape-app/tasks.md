@@ -99,6 +99,10 @@ remain required before merge.
 
 ## Phase 4: User Story 2 — Self-Manage My Skills Profile (Priority: P2)
 
+[Milestone 04](https://github.com/auleewilliams/Skillscape/milestone/5) follows
+the [profile design](plan.md#self-managed-profiles-t030t045) and
+[registration and editing contracts](contracts/ui-routes.md#get-membernew).
+
 **Goal**: Any user can register a new team member and manage that member's skills, including free-text skill entry with autocomplete suggestions.
 
 **Independent Test**: Navigate to `/member/new`; add a member with skills; confirm they appear in the directory. Navigate to `/member/{id}/edit`; add, update proficiency of, and remove a skill; confirm changes appear on profile and in directory.
@@ -121,7 +125,7 @@ remain required before merge.
 - [ ] T040 [P] [US2] Create `SkillAutocomplete` component in `src/Skillscape.Web/Components/Skills/SkillAutocomplete.razor`: wraps `MudAutocomplete<string>` with async `SearchFunc` calling `SkillService.GetAutocompleteSuggestionsAsync`; emits `EventCallback<string>` on selection; supports free-text entry for novel skill names
 - [ ] T041 [P] [US2] Create `ProficiencySelect` component in `src/Skillscape.Web/Components/Skills/ProficiencySelect.razor`: `MudSelect<Proficiency>` bound to a `Proficiency` value; emits `EventCallback<Proficiency>` on change
 - [ ] T042 [P] [US2] Create `SkillEntryRow` component in `src/Skillscape.Web/Components/Skills/SkillEntryRow.razor`: combines `SkillAutocomplete` + `ProficiencySelect` + category select + optional BusinessApplication field + remove button; used in both Add and Edit forms
-- [ ] T043 [US2] Create `AddMember.razor` page in `src/Skillscape.Web/Pages/AddMember.razor` (`@page "/member/new"`): name field with validation, one or more `SkillEntryRow` components, "Add another skill" button, Save (calls `TeamMemberService.AddMemberAsync` + `AddSkillAsync` for each row) with redirect to `/member/{id}`, Cancel navigates to `/`
+- [ ] T043 [US2] Create `AddMember.razor` page in `src/Skillscape.Web/Pages/AddMember.razor` (`@page "/member/new"`): name field with validation, removable `SkillEntryRow` components, "Add another skill" button, Save (pass all rows to `TeamMemberService.AddMemberAsync` to apply the `AddSkillAsync` rules atomically) with redirect to `/member/{id}`, Cancel navigates to `/`
 - [ ] T044 [US2] Create `EditProfile.razor` page in `src/Skillscape.Web/Pages/EditProfile.razor` (`@page "/member/{Id:guid}/edit"`): pre-loads member + skills, renders existing skills as `SkillEntryRow` (removable), allows adding new rows, Save persists all changes, Cancel returns to `/member/{Id}`, not-found guard redirects to `/`
 - [ ] T045 [US2] Implement duplicate skill prevention in `AddMember.razor` and `EditProfile.razor`: surface a `MudSnackbar` warning ("You've already added this skill") when `AddSkillAsync` returns a duplicate conflict
 

@@ -77,8 +77,34 @@ Build a browser-based internal web application that replaces a team skills Excel
   directory distinct from a filtered search with no matches. Ignore stale
   completions when the filter changes and keep the inputs available on errors.
 - Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
-  Keep this milestone read-only. The [sample directory](quickstart.md#try-the-sample-directory)
+  The [sample directory](quickstart.md#try-the-sample-directory)
   is a separate local example. Do not insert demo data at startup.
+
+## Self-managed profiles (T030–T045)
+
+[Milestone 04](https://github.com/auleewilliams/Skillscape/milestone/5) implements
+[US2](spec.md#user-story-2---self-manage-my-skills-profile-priority-p2) on
+`t3/implement-milestone-4`. The [route contract](contracts/ui-routes.md)
+applies to local development with synthetic data only. The access policy
+decision remains open.
+
+- Share the same form and skill rows between registration and editing. Keep
+  the form separate from the saved member until Save. A member may have no
+  skills. Each entered skill needs a name, category and proficiency.
+- Suggest prefix matches held by active members, excluding skills already
+  in the form. A normalized name identifies one shared catalog entry. Keep
+  its original spelling, category and application when it is reused. Only
+  proficiency belongs to the assignment.
+- Submit all rows to the member service together. Apply the same rules as
+  individual assignment changes, with one transaction per Save. Separate
+  commits for the member and each skill would leave partial profiles on
+  failure. Core validates the changes. Data reserves SQLite's writer slot
+  before checking the active member, comparing the original `UpdatedAt`
+  and resolving catalog names. No transaction spans user input.
+- Keep the current directory entry as the destination after Save and add
+  its Edit Profile link now so the workflow is reachable. T050 still owns
+  the dedicated profile page. For an unavailable edit target, follow T044
+  and return to the directory with a "Member not found" notice.
 
 ## Project Structure
 
