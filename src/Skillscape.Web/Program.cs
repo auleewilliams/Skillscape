@@ -1,10 +1,39 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using MudBlazor.Services;
+using Skillscape.Data.Context;
 using Skillscape.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddMudServices();
+builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
+{
+    var setting = services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection");
+    var connection = new SqliteConnectionStringBuilder(setting);
+    if (string.IsNullOrWhiteSpace(connection.DataSource))
+    {
+        throw new InvalidOperationException("Specify a SQLite data source in ConnectionStrings:DefaultConnection.");
+    }
+
+    // Resolve relative files the same way for dotnet run and EF tooling.
+    if (connection.Mode != SqliteOpenMode.Memory && connection.DataSource != ":memory:" &&
+        !connection.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+    {
+        var root = services.GetRequiredService<IHostEnvironment>().ContentRootPath;
+        connection.DataSource = Path.GetFullPath(connection.DataSource, root);
+    }
+
+    options.UseSqlite(connection.ToString());
+});
 
 var app = builder.Build();
+
+await using (var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
+{
+    await db.Database.MigrateAsync();
+}
 
 if (!app.Environment.IsDevelopment())
 {

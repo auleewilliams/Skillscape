@@ -18,11 +18,32 @@ public sealed class AppDbContextTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _db.Database.OpenConnectionAsync();
-        await _db.Database.EnsureCreatedAsync();
+        await _db.Database.MigrateAsync();
     }
 
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
+
+    /// <summary>The committed migrations build the current model and its lookup indexes from scratch.</summary>
+    [Fact]
+    public async Task Initial_migration_installs_the_directory_schema()
+    {
+        Assert.Contains(await _db.Database.GetAppliedMigrationsAsync(),
+            migration => migration.EndsWith("_InitialCreate", StringComparison.Ordinal));
+        Assert.False(_db.Database.HasPendingModelChanges());
+        var indexes = await _db.Database.SqlQueryRaw<string>("""
+            SELECT name AS Value FROM sqlite_schema WHERE type = 'index' AND name GLOB 'IX_*' ORDER BY name
+            """).ToListAsync();
+
+        Assert.Equal([
+            "IX_Skill_Category",
+            "IX_Skill_Name",
+            "IX_TeamMemberSkill_Proficiency",
+            "IX_TeamMemberSkill_SkillId",
+            "IX_TeamMember_IsArchived",
+            "IX_TeamMember_Name"
+        ], indexes);
+    }
 
     /// <summary>Duplicate member names and separate levels for a shared skill survive a round trip.</summary>
     [Fact]
