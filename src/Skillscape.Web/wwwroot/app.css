@@ -11,6 +11,9 @@ body {
     --mud-palette-primary-hover: #e5f4f1;
     --mud-palette-text-primary: var(--ink);
     --mud-palette-text-secondary: var(--muted);
+    --mud-palette-error: #ae2835;
+    --mud-palette-error-darken: #901a29;
+    --mud-palette-warning-text: var(--ink);
     --mud-palette-lines-default: var(--border);
     --mud-default-borderradius: 0.6rem;
     --mud-typography-default-family: system-ui, sans-serif;
@@ -357,7 +360,7 @@ a {
     transform: none;
 }
 
-#app :is(a, button, [role="button"], main):focus-visible, #blazor-error-ui a:focus-visible {
+#app :is(a, button, [role="button"], main, .profile-error):focus-visible, #blazor-error-ui a:focus-visible {
     outline: 3px solid #0066b8;
     outline-offset: 2px;
 }
@@ -420,7 +423,10 @@ a {
     gap: 1.25rem;
     margin-top: 1.5rem;
     --mud-palette-lines-inputs: #778c96;
-    --mud-palette-error: #ae2835;
+}
+
+.profile-error {
+    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
 }
 
 .profile-section {

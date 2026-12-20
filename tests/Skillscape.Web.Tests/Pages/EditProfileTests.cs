@@ -160,6 +160,7 @@ public sealed class EditProfileTests : ProfileFormTestContext
         await ClickAsync(page, "Save");
 
         Assert.Contains("reload", page.Find("[role=alert]").TextContent, StringComparison.OrdinalIgnoreCase);
+        JSInterop.VerifyFocusAsyncInvoke().Arguments[0].ShouldBeElementReferenceTo(page.Find("[role=alert]").ParentElement!);
         Assert.Equal("Unsaved", page.Find("input[aria-label='Name']").GetAttribute("value"));
         Assert.Equal("Casey", Current.Name);
         Assert.True(page.FindAll("button").Single(b => b.TextContent.Trim() == "Save").HasAttribute("disabled"));

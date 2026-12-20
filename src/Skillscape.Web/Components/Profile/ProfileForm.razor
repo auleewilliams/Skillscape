@@ -7,13 +7,15 @@
 <MudForm Class="profile-form" aria-label="Member profile" Disabled="_saving">
     @if (_saveError is not null)
     {
-        <MudAlert Severity="Severity.Error" role="alert">
-            @_saveError
-            @if (_conflict)
-            {
-                <MudButton Color="Color.Inherit" OnClick="Reload">Reload profile</MudButton>
-            }
-        </MudAlert>
+        <div @ref="_errorSummary" class="profile-error" tabindex="-1">
+            <MudAlert Severity="Severity.Error" role="alert">
+                @_saveError
+                @if (_conflict)
+                {
+                    <MudButton Color="Color.Inherit" OnClick="Reload">Reload profile</MudButton>
+                }
+            </MudAlert>
+        </div>
     }
 
     <MudPaper Class="profile-section" Outlined Elevation="0" role="group" aria-labelledby="details-heading">
@@ -69,6 +71,8 @@
     private readonly CancellationTokenSource _lifetime = new();
     private MudTextField<string>? _nameField;
     private MudButton _addSkill = null!;
+    private ElementReference _errorSummary;
+    private bool _focusError;
     private string _name = "";
     private string? _role;
     private string? _department;
@@ -103,6 +107,16 @@
             var row = new SkillDraft { Proficiency = link.Proficiency };
             row.Select(link.Skill);
             _rows.Add(row);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusError)
+        {
+            _focusError = false;
+            await _errorSummary.FocusAsync();
         }
     }
 
@@ -200,11 +214,11 @@
         catch (ProfileConflictException)
         {
             _conflict = true;
-            _saveError = "This profile changed while you were editing. Copy your changes, reload the profile and apply them again.";
+            ShowError("This profile changed while you were editing. Copy your changes, reload the profile and apply them again.");
         }
         catch (Exception)
         {
-            _saveError = "We couldn’t save this profile. Your changes are still here. Please try again.";
+            ShowError("We couldn’t save this profile. Your changes are still here. Please try again.");
         }
 
         // A second click may already be queued while the browser is navigating away.
@@ -230,7 +244,7 @@
 
         if (new[] { _name, _role, _department }.Any(value => value?.Trim().Length > ProfileText.MaxLength))
         {
-            _saveError = $"Use at most {ProfileText.MaxLength} characters in each field.";
+            ShowError($"Use at most {ProfileText.MaxLength} characters in each field.");
         }
 
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -260,6 +274,12 @@
 
         return _nameError is null && _saveError is null &&
             _rows.All(row => row.Error is null && Enum.IsDefined(row.Category) && Enum.IsDefined(row.Proficiency));
+    }
+
+    private void ShowError(string message)
+    {
+        _saveError = message;
+        _focusError = true;
     }
 
     private void WarnDuplicate() => Snackbar.Add("You've already added this skill", Severity.Warning);

@@ -249,6 +249,7 @@ public sealed class AddMemberTests : ProfileFormTestContext
         await ClickAsync(page, "Save");
 
         Assert.Contains("try again", page.Find("[role=alert]").TextContent, StringComparison.OrdinalIgnoreCase);
+        JSInterop.VerifyFocusAsyncInvoke().Arguments[0].ShouldBeElementReferenceTo(page.Find("[role=alert]").ParentElement!);
         Assert.DoesNotContain("private database details", page.Markup);
         Assert.Equal("Example", page.Find("input[aria-label='Name']").GetAttribute("value"));
         Assert.Equal("Rust", page.FindComponent<SkillAutocomplete>().Find("input").GetAttribute("value"));
