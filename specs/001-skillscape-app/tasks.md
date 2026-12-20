@@ -63,6 +63,9 @@ Hosted CI and peer approval remain merge requirements.
 
 ## Phase 3: User Story 1 — Browse Team Skills Directory (Priority: P1) 🎯 MVP
 
+[Milestone 03](https://github.com/auleewilliams/Skillscape/milestone/4) follows
+the [directory design](plan.md#team-directory-t018t029) and [route contract](contracts/ui-routes.md#get-).
+
 **Goal**: Any visitor can open the app and see a searchable, filterable directory of all active team members and their skills.
 
 **Independent Test**: Navigate to `/`; verify the directory renders active members with skills; verify search by name filters the list; verify category filter works; verify empty state shows when no members exist.
@@ -72,7 +75,7 @@ Hosted CI and peer approval remain merge requirements.
 - [ ] T018 [P] [US1] Write unit tests for `TeamMemberService.GetActiveMembersAsync` (returns only non-archived members, ordered by name) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
 - [ ] T019 [P] [US1] Write unit tests for `TeamMemberService.SearchByNameAsync` (case-insensitive partial match, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
 - [ ] T020 [P] [US1] Write unit tests for `TeamMemberService.FilterByCategoryAsync` (returns members with at least one skill in given category) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T021 [P] [US1] Write integration test confirming `AppDbContext` global query filter excludes archived members in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs`
+- [ ] T021 [P] [US1] Extend the existing SQLite archive-filter test in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs` to cover the directory reader and archived-only skills
 - [ ] T022 [P] [US1] Write bUnit component test for `TeamDirectory.razor`: renders member cards, search input filters list, empty state shown when no results in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
 
 ### Implementation for User Story 1
@@ -83,7 +86,7 @@ Hosted CI and peer approval remain merge requirements.
 - [ ] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
 - [ ] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
 - [ ] T028 [US1] Replace `Home.razor` with `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
-- [ ] T029 [US1] Wire real-time search and category filter in `TeamDirectory.razor`: debounce name input (300ms), call `TeamMemberService` on change, update rendered member list reactively
+- [ ] T029 [US1] Wire live name and skill search in `TeamDirectory.razor` (FR-006), debounce text input (300 ms), combine the exact skill and category filters, call `TeamMemberService` on change and update the list reactively
 
 **Checkpoint**: User Story 1 fully functional — directory renders, search and filter work, empty state shows correctly
 

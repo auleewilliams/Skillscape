@@ -51,10 +51,28 @@ Build a browser-based internal web application that replaces a team skills Excel
   applies migrations once at startup with a separate, short-lived context
   before accepting requests. The default relative SQLite path is resolved
   from the Web content root. Tests override it with isolated databases.
-- Keep the local landing page until T028. The app bar and navigation link
-  only to implemented routes. The MudBlazor providers and router share the
+- T028 replaces the landing page with the directory. The MudBlazor providers and router share the
   interactive server render mode in `App.razor`. The shell uses a light
   palette and does not subscribe the circuit to system theme changes.
+
+## Team directory (T018–T029)
+
+- The [US1 acceptance scenarios](spec.md#user-story-1---browse-team-skills-directory-priority-p1)
+  and FR-006 require searching for skill names as well as member names.
+  [Directory controls](contracts/ui-routes.md#get-) combine partial text,
+  a single exact skill and a category. The specialized autocomplete and
+  expert finder in T051–T055 remain separate work.
+- [T023's issue](https://github.com/auleewilliams/Skillscape/issues/26)
+  proposed injecting the context into Core. That would introduce a cycle.
+  The scoped `TeamMemberService` uses a reader defined in Core. Data projects
+  the active members and assignments into read-only directory records with
+  a fresh context per read. Core applies case-insensitive comparisons,
+  classification and ordering. Web only renders a page of cards at a time.
+- Query filters protect both members and assignments. Keep an empty
+  directory distinct from a filtered search with no matches. Ignore stale
+  completions when the filter changes and keep the inputs available on errors.
+- Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
+  Keep this milestone read-only. Do not insert demo data at startup.
 
 ## Project Structure
 
@@ -90,7 +108,7 @@ src/
     |   +-- Directory/
     |   +-- Profile/
     |   +-- Skills/
-    +-- Pages/                   # Routable pages. T028 replaces Home at /
+    +-- Pages/                   # Routable pages, including TeamDirectory at /
     +-- Program.cs
 
 tests/

@@ -9,7 +9,7 @@
 
 ### User Story 1 - Browse Team Skills Directory (Priority: P1)
 
-A manager or team member opens the application and immediately sees a searchable directory of all team members alongside their skills. They can browse the full team at a glance, filter by skill category (e.g., technical, domain knowledge, business application), and quickly identify who knows what.
+A manager or team member opens the application and sees a searchable directory of active members alongside their skills. They can filter by Technical or Domain Knowledge. A business application can qualify a Domain Knowledge skill (FR-013).
 
 **Why this priority**: This is the core value of the application. Without the ability to see the team's skills in one place, no other feature matters. It delivers immediate value as a read-only directory even before any other features are built.
 
@@ -21,6 +21,8 @@ A manager or team member opens the application and immediately sees a searchable
 2. **Given** I am viewing the team directory, **When** I search for a skill name (e.g., "Excel" or "Azure"), **Then** only team members with that skill are shown
 3. **Given** I am viewing the team directory, **When** I filter by category (e.g., "Technical" or "Domain Knowledge"), **Then** only skills and members matching that category are displayed
 4. **Given** no team members have been added yet, **When** I open the application, **Then** I see an empty state message guiding me to add team members
+5. **Given** I enter part of a member's name, **When** the directory updates, **Then** matching is case-insensitive and the active skill and category filters still apply
+6. **Given** no active members match, **When** the directory updates, **Then** I can see and clear my criteria without losing them on a retry
 
 ---
 

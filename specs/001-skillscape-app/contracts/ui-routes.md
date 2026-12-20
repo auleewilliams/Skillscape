@@ -47,22 +47,30 @@ not-found handling; a well-formed `Guid` with no matching member shows the page'
 **Page:** Team Directory
 
 **Purpose:**  
-The landing page. Shows all active team members and their associated skills. Users can search by name and filter by skill to locate team members with specific capabilities.
+The landing page shows active members, including those without skills. Members
+are ordered by name. The directory distinguishes people with the same name
+using their role, department and unique profile link.
 
 **Data Required:**
 - All active `TeamMember` records
 - Associated `Skill` records per member (used for filter chips and inline display)
-- Distinct skill list (for populating filter options)
+- Distinct skill names held by active members for the skill selector
 
 **Key Interactions:**
-- Free-text search field — filters the member list by name in real time
-- Skill filter — single or multi-select; narrows list to members who have all selected skills
+- Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
+- Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
+- Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
+- Group the visible skills by category and label their proficiency. Page through large result sets. Changing a filter returns to the first page.
 - Click a team member card/row — navigates to `/member/{id}`
 - "Add Team Member" button — navigates to `/member/new`
 
 **Navigation:**
 - → `/member/{id}` (click any member)
 - → `/member/new` (Add Team Member button)
+
+During US1, these links open a read-only directory entry and a notice about
+registration with a link back. T043 supplies the creation form. T050 supplies
+the full profile and edit link. The contracts below describe those later workflows.
 
 **Empty / Error States:**
 | Condition | Display |
