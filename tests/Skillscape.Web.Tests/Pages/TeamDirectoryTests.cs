@@ -21,6 +21,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     private static readonly DirectorySkill Sql = new("sql", "SQL", SkillCategory.Technical, Proficiency.Expert);
     private static readonly DirectorySkill Payroll = new("payroll", "Payroll", SkillCategory.DomainKnowledge, Proficiency.Intermediate, "Example ERP");
     private readonly Mock<ITeamDirectoryReader> _reader = new(MockBehavior.Strict);
+    private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
     /// <summary>Use real MudBlazor controls and the real application service.</summary>
     public TeamDirectoryTests()
@@ -29,7 +30,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Services.AddScoped<TeamMemberService>();
         Services.AddSingleton(_reader.Object);
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Render<MudPopoverProvider>();
+        _popovers = Render<MudPopoverProvider>();
     }
 
     // The popover provider uses asynchronously disposable services.
@@ -155,6 +156,28 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("Payroll", Assert.Single(page.FindComponents<SkillChip>()).Markup);
         page.FindAll("button").Single(b => b.TextContent.Contains("Clear filters")).Click();
         Assert.Equal(3, page.FindComponents<MemberCard>().Count);
+    }
+
+    /// <summary>A catalog name can match the skill filter's reset label without hiding either choice.</summary>
+    [Theory]
+    [InlineData("All skills")]
+    [InlineData("ALL SKILLS")]
+    public async Task A_skill_named_all_skills_can_be_selected_and_cleared(string displayName)
+    {
+        var page = Show(Member("Robin", Sql with { DisplayName = displayName }), Member("Sam", Payroll));
+        var skills = page.FindComponent<MudSelect<string>>();
+        await page.InvokeAsync(skills.Instance.OpenMenu);
+        var options = _popovers.FindAll("[role=option]");
+        Assert.Equal(["All skills (no filter)", displayName, "Payroll"], options.Select(option => option.TextContent.Trim()));
+
+        options[1].Click();
+        Assert.Contains("Robin", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        Assert.Contains(displayName, skills.Find("[role=combobox]").TextContent);
+
+        await page.InvokeAsync(skills.Instance.OpenMenu);
+        _popovers.FindAll("[role=option]")[0].Click();
+        Assert.Equal(2, page.FindComponents<MemberCard>().Count);
+        Assert.DoesNotContain("Clear filters", page.Markup);
     }
 
     /// <summary>Show a useful first step before any active profiles exist.</summary>

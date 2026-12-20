@@ -59,6 +59,7 @@ using their role, department and unique profile link.
 **Key Interactions:**
 - Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
+- If the catalog includes a skill called "All skills", label the reset option "All skills (no filter)" and keep the skill's original spelling.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
 - Page through 12 members at a time. Announce the new page and move focus to the results when paging. Changing filters returns to the first page without taking focus from the controls.

@@ -13,6 +13,9 @@
 }
 else
 {
+    var skillNames = _result?.SkillNames ?? [];
+    var allSkillsLabel = skillNames.Contains(AllSkills, StringComparer.OrdinalIgnoreCase)
+        ? $"{AllSkills} (no filter)" : AllSkills;
     <div class="directory-heading">
         <div>
             <h1>Team directory</h1>
@@ -30,9 +33,9 @@ else
                       Placeholder="Search by name or skill" />
         <MudSelect T="string" @bind-Value="_skill" @bind-Value:after="FiltersChangedAsync"
                    Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-                   aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
-            <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
-            @foreach (var skill in _result?.SkillNames ?? [])
+                   aria-label="Filter by skill" Placeholder="@allSkillsLabel" ListClass="directory-skill-options">
+            <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
+            @foreach (var skill in skillNames)
             {
                 <MudSelectItem @key="skill" T="string" Value="@skill">@skill</MudSelectItem>
             }
@@ -117,6 +120,7 @@ else if (_result is { } result)
 }
 
 @code {
+    private const string AllSkills = "All skills";
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
