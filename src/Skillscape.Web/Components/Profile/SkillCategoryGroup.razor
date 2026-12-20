@@ -1,0 +1,28 @@
+<section aria-labelledby="@HeadingId">
+    <MudPaper Class="profile-section profile-skills" Outlined Elevation="0">
+        <h2 id="@HeadingId">
+            <MudIcon Icon="@(IsTechnical ? Icons.Material.Outlined.Code : Icons.Material.Outlined.Business)" aria-hidden="true" />
+            @(IsTechnical ? "Technical" : "Domain Knowledge")
+        </h2>
+        <MudGrid Spacing="2" role="list">
+            @foreach (var link in Assignments)
+            {
+                <MudItem @key="link.SkillId" role="listitem">
+                    <SkillChip Skill="@ToChip(link)" />
+                </MudItem>
+            }
+        </MudGrid>
+    </MudPaper>
+</section>
+
+@code {
+    /// <summary>All assignments for one non-empty category, in display order.</summary>
+    [Parameter, EditorRequired]
+    public required IGrouping<SkillCategory, TeamMemberSkill> Assignments { get; set; }
+
+    private bool IsTechnical => Assignments.Key == SkillCategory.Technical;
+    private string HeadingId => $"skills-{Assignments.Key}";
+
+    private static DirectorySkill ToChip(TeamMemberSkill link)
+        => new(link.Skill.Name, link.Skill.DisplayName, link.Skill.Category, link.Proficiency, link.Skill.BusinessApplication);
+}

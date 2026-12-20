@@ -1,57 +1,42 @@
 @page "/"
-@page "/member/{MemberId:guid}"
 @implements IDisposable
 @inject TeamMemberService Members
 @inject DirectoryUpdates Updates
+@inject DirectoryState State
 
-<PageTitle>@(MemberId.HasValue ? "Team member" : "Team directory") | Skillscape</PageTitle>
+<PageTitle>Team directory | Skillscape</PageTitle>
 
-@if (MemberId.HasValue)
-{
-    <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
-    <div class="directory-heading member-entry-heading">
-        <h1>Team member</h1>
-        @if (!_loading && !_failed && _result?.Members.Count == 1)
-        {
-            <MudButton Href="@($"/member/{MemberId}/edit")" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                       StartIcon="@Icons.Material.Outlined.Edit">Edit Profile</MudButton>
-        }
+<div class="directory-heading">
+    <div>
+        <h1>Team directory</h1>
+        <p>Find teammates by name, skill or area of expertise.</p>
     </div>
-}
-else
-{
-    <div class="directory-heading">
-        <div>
-            <h1>Team directory</h1>
-            <p>Find teammates by name, skill or area of expertise.</p>
-        </div>
-        <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                   StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
-    </div>
+    <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+               StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
+</div>
 
-    <MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
-        <MudTextField T="string" @ref="_searchField" @bind-Value="_search" @bind-Value:after="FiltersChangedAsync"
-                      Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
-                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Outlined.Search" aria-label="Search by name or skill"
-                      Placeholder="Search by name or skill" />
-        <MudSelect T="string" @bind-Value="_skill" @bind-Value:after="FiltersChangedAsync"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-                   aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
-            <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
-            @foreach (var skill in _result?.SkillNames ?? [])
-            {
-                <MudSelectItem @key="skill" T="string" Value="@skill">@skill</MudSelectItem>
-            }
-        </MudSelect>
-        <CategoryFilter @bind-Value="_category" @bind-Value:after="FiltersChangedAsync" />
-        @if (HasFilters)
+<MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
+    <MudTextField T="string" @ref="_searchField" @bind-Value="State.Search" @bind-Value:after="FiltersChangedAsync"
+                  Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Outlined.Search" aria-label="Search by name or skill"
+                  Placeholder="Search by name or skill" />
+    <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
+               Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
+               aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
+        <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
+        @foreach (var skill in _result?.SkillNames ?? [])
         {
-            <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
-                       OnClick="ClearFiltersAsync">Clear filters</MudButton>
+            <MudSelectItem @key="skill" T="string" Value="@skill">@skill</MudSelectItem>
         }
-    </MudPaper>
-}
+    </MudSelect>
+    <CategoryFilter @bind-Value="State.Category" @bind-Value:after="FiltersChangedAsync" />
+    @if (HasFilters)
+    {
+        <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
+                   OnClick="ClearFiltersAsync">Clear filters</MudButton>
+    }
+</MudPaper>
 
 @if (_loading)
 {
@@ -69,18 +54,7 @@ else if (_failed)
 }
 else if (_result is { } result)
 {
-    @if (MemberId.HasValue)
-    {
-        @if (result.Members.Count == 0)
-        {
-            <p role="status">Member not found</p>
-        }
-        else
-        {
-            <MemberCard Member="result.Members[0]" LinkToEntry="false" />
-        }
-    }
-    else if (result.MatchCount == 0)
+    @if (result.MatchCount == 0)
     {
         <MudPaper Outlined Elevation="0" Class="directory-empty" role="status">
             @if (result.ActiveCount == 0)
@@ -118,7 +92,7 @@ else if (_result is { } result)
         @if (pageCount > 1)
         {
             <MudPagination Count="@pageCount" Color="Color.Primary" BoundaryCount="1" MiddleCount="1"
-                           Selected="_page" SelectedChanged="ChangePageAsync" Class="directory-pages" />
+                           Selected="State.Page" SelectedChanged="ChangePageAsync" Class="directory-pages" />
         }
     }
 }
@@ -131,22 +105,14 @@ else if (_result is { } result)
     private ElementReference _resultsHeading;
     private bool _focusResults;
     private DirectoryResult? _result;
-    private string? _search;
-    private string? _skill;
-    private SkillCategory? _category;
-    private int _page = 1;
     private bool _loading;
     private bool _failed;
     private bool _disposed;
 
-    /// <summary>When following a card link, show only this active directory entry.</summary>
-    [Parameter]
-    public Guid? MemberId { get; set; }
-
-    private bool HasFilters => !string.IsNullOrEmpty(_search) || _skill is not null || _category is not null;
+    private bool HasFilters => !string.IsNullOrEmpty(State.Search) || State.Skill is not null || State.Category is not null;
 
     /// <inheritdoc />
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    protected override Task OnInitializedAsync() => LoadAsync();
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -159,7 +125,7 @@ else if (_result is { } result)
         if (_focusResults && !_loading)
         {
             _focusResults = false;
-            if (!_failed && !MemberId.HasValue && _result?.MatchCount > 0)
+            if (!_failed && _result?.MatchCount > 0)
             {
                 await _resultsHeading.FocusAsync();
             }
@@ -170,7 +136,7 @@ else if (_result is { } result)
     {
         // Let the saving circuit continue before this viewer reads from SQLite.
         await Task.Yield();
-        if (_disposed || (MemberId.HasValue && MemberId != id))
+        if (_disposed)
         {
             return;
         }
@@ -184,11 +150,11 @@ else if (_result is { } result)
 
     private async Task ClearFiltersAsync()
     {
-        _search = null;
-        _skill = null;
-        _category = null;
+        State.Search = null;
+        State.Skill = null;
+        State.Category = null;
         await FiltersChangedAsync();
-        if (_searchField is not null && !MemberId.HasValue)
+        if (_searchField is not null)
         {
             await _searchField.FocusAsync();
         }
@@ -197,14 +163,14 @@ else if (_result is { } result)
     private Task FiltersChangedAsync()
     {
         _focusResults = false;
-        _page = 1;
+        State.Page = 1;
         return LoadAsync();
     }
 
     private Task ChangePageAsync(int page)
     {
         _focusResults = true;
-        _page = page;
+        State.Page = page;
         return LoadAsync();
     }
 
@@ -217,16 +183,12 @@ else if (_result is { } result)
         _failed = false;
         try
         {
-            var result = MemberId.HasValue
-                ? await Members.BrowseAsync(memberId: MemberId, pageSize: 1, cancellationToken: request.Token)
-                : await Members.BrowseAsync(_search, _category, _skill, _page, PageSize, cancellationToken: request.Token);
+            var result = await Members.BrowseAsync(State.Search, State.Category, State.Skill, State.Page, PageSize,
+                cancellationToken: request.Token);
             if (!request.IsCancellationRequested)
             {
                 _result = result;
-                if (!MemberId.HasValue)
-                {
-                    _page = result.Page;
-                }
+                State.Page = result.Page;
             }
         }
         catch (Exception) when (request.IsCancellationRequested)

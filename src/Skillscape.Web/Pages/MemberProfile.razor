@@ -1,0 +1,108 @@
+@page "/member/{Id:guid}"
+@implements IDisposable
+@inject TeamMemberService Members
+@inject DirectoryUpdates Updates
+
+<PageTitle>Team member profile | Skillscape</PageTitle>
+<MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
+
+<div class="directory-heading profile-heading">
+    <div class="member-heading">
+        @if (_profile.Member is { } member)
+        {
+            <MemberAvatar MemberId="member.Id" Name="@member.Name" />
+        }
+        <div>
+            <h1 aria-live="polite">@Heading</h1>
+            @if (_profile.Member is { } details && (details.Role is not null || details.Department is not null))
+            {
+                <p class="member-details">@string.Join(" · ", new[] { details.Role, details.Department }.OfType<string>())</p>
+            }
+        </div>
+    </div>
+    @if (_profile.Member is not null)
+    {
+        <MudButton Href="@EditLink" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                   StartIcon="@Icons.Material.Outlined.Edit">Edit Profile</MudButton>
+    }
+</div>
+
+@if (_profile.Loading || _profile.Failed)
+{
+    <ProfileLoadStatus Loading="_profile.Loading" Retry="LoadAsync" />
+}
+else if (_profile.Member is null)
+{
+    <p role="status">This profile is unavailable. Check the address or return to the team directory.</p>
+}
+else if (_profile.Member.Skills.Count == 0)
+{
+    <MudPaper Outlined Elevation="0" Class="directory-empty" role="status">
+        <MudIcon Icon="@Icons.Material.Outlined.WorkspacePremium" aria-hidden="true" />
+        <h2>No skills recorded yet</h2>
+        <p><MudLink Href="@EditLink" Underline="Underline.Always">Add a skill</MudLink> to this profile.</p>
+    </MudPaper>
+}
+else
+{
+    <div class="profile-groups">
+        @foreach (var group in _profile.Member.GetSkillsByCategory())
+        {
+            <SkillCategoryGroup @key="group.Key" Assignments="group" />
+        }
+    </div>
+}
+
+@code {
+    private readonly ProfileLoader _profile = new();
+    private bool _disposed;
+
+    /// <summary>Identity of the member to display.</summary>
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private string Heading => _profile.Member?.Name ?? (_profile.NotFound ? "Member not found" : "Team member profile");
+    private string EditLink => $"/member/{Id}/edit";
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private Task LoadAsync() => _profile.LoadAsync(async token =>
+    {
+        // SQLite can complete synchronously. Let Blazor show progress before the first query compiles.
+        await Task.Yield();
+        token.ThrowIfCancellationRequested();
+        return await Members.GetMemberProfileAsync(Id, token);
+    });
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Updates.ProfileSaved += ProfileSaved;
+        }
+    }
+
+    private void ProfileSaved(Guid id) => _ = InvokeAsync(async () =>
+    {
+        if (_disposed || id != Id)
+        {
+            return;
+        }
+
+        await LoadAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _disposed = true;
+        Updates.ProfileSaved -= ProfileSaved;
+        _profile.Dispose();
+    }
+}

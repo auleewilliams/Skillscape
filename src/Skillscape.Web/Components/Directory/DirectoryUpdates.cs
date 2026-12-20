@@ -1,6 +1,6 @@
 namespace Skillscape.Web.Components.Directory;
 
-/// <summary>Signals open directories in this Blazor host to read committed changes with their own filters.</summary>
+/// <summary>Signals open directories and profiles in this Blazor host to read committed changes.</summary>
 public sealed class DirectoryUpdates
 {
     /// <summary>Identifies the saved member without sharing profile data or contexts between circuits.</summary>

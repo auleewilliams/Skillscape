@@ -1,7 +1,7 @@
 <Router AppAssembly="typeof(App).Assembly" NotFoundPage="typeof(NotFound)">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
-        @* A directory card and the directory itself share a page type. Focus on both navigations. *@
+        @* Focus the heading even when navigating between two members on the same page type. *@
         <FocusOnNavigate @key="routeData" RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
