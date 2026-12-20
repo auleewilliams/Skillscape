@@ -143,6 +143,32 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(second.Id, (await db.TeamMemberSkills.SingleAsync()).TeamMemberId);
     }
 
+    /// <summary>The profile is usable after the read context closes, even when names and catalog entries overlap.</summary>
+    [Fact]
+    public async Task Profile_includes_only_the_requested_members_assignments_and_their_catalog_details()
+    {
+        var selected = await _members.AddMemberAsync("Casey Example", "Analyst", "Operations", [
+            Sql, new SkillInput("Payroll", SkillCategory.DomainKnowledge, Proficiency.Intermediate, "Example ERP")
+        ]);
+        await _members.AddMemberAsync("Casey Example", "Developer", "Apps", [
+            Sql with { Proficiency = Proficiency.Expert }, Sql with { DisplayName = "Git" }
+        ]);
+
+        var profile = await _members.GetMemberProfileAsync(selected.Id);
+
+        Assert.NotNull(profile);
+        Assert.NotSame(selected, profile);
+        Assert.Equal((selected.Id, "Analyst", "Operations"), (profile.Id, profile.Role, profile.Department));
+        Assert.Equal(2, profile.Skills.Count);
+        Assert.All(profile.Skills, link => Assert.Equal(selected.Id, link.TeamMemberId));
+        var sql = profile.Skills.Single(link => link.Skill.DisplayName == "SQL");
+        Assert.Equal((SkillCategory.Technical, Proficiency.Beginner), (sql.Skill.Category, sql.Proficiency));
+        var payroll = profile.Skills.Single(link => link.Skill.DisplayName == "Payroll");
+        Assert.Equal((SkillCategory.DomainKnowledge, "Example ERP", Proficiency.Intermediate),
+            (payroll.Skill.Category, payroll.Skill.BusinessApplication, payroll.Proficiency));
+        Assert.Null(await _members.GetMemberProfileAsync(Guid.NewGuid()));
+    }
+
     /// <summary>Two writers can share a new name, but a stale editor cannot erase another writer's work.</summary>
     [Fact]
     public async Task Concurrent_writes_deduplicate_skills_and_stale_saves_cannot_overwrite_a_newer_profile()
@@ -203,6 +229,7 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         (await db.TeamMembers.SingleAsync()).Archive();
         await db.SaveChangesAsync();
 
+        Assert.Null(await _members.GetMemberProfileAsync(first.Id));
         Assert.Null(await _members.GetMemberForEditAsync(first.Id));
         await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.UpdateMemberAsync(first.Id, first.UpdatedAt, "Changed", null, null, []));
         await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.RemoveSkillAsync(first.Id, Assert.Single(first.Skills).SkillId));

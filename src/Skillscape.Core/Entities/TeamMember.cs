@@ -40,6 +40,12 @@ public sealed class TeamMember
     /// <summary>The member's skill assignments and their proficiency levels.</summary>
     public ICollection<TeamMemberSkill> Skills => _skills.AsReadOnly();
 
+    /// <summary>Groups the member's assignments by category, in name order within each group.</summary>
+    public IEnumerable<IGrouping<SkillCategory, TeamMemberSkill>> GetSkillsByCategory()
+        => _skills.OrderBy(link => link.Skill.Category)
+            .ThenBy(link => link.Skill.Name, StringComparer.Ordinal)
+            .GroupBy(link => link.Skill.Category);
+
     /// <summary>Assigns a distinct skill and records its starting proficiency.</summary>
     public TeamMemberSkill AssignSkill(Skill skill, Proficiency proficiency)
     {
