@@ -2,7 +2,9 @@
 
 **Application:** Skillscape  
 **Stack:** ASP.NET Core 10, Blazor Server, MudBlazor, EF Core + SQLite  
-**Auth:** None (internal team tool)
+**Access** remains limited to local development with synthetic data. The
+[FR-002 policy conflict](../../../docs/agent-workflow.md#known-document-conflicts)
+must be resolved before deployment.
 
 ---
 
@@ -14,6 +16,18 @@
 └── → /member/{id}       (Team Member Profile)
        └── → /member/{id}/edit  (Edit Profile)
 ```
+
+**Member identifiers**
+
+`{id}` in every member route is the `TeamMember.Id` `Guid` defined in the
+[data model](../data-model.md), rendered in its standard hyphenated form, for example
+`/member/3f2504e0-4f89-11d3-9a0c-0305e82c3301` and
+`/member/3f2504e0-4f89-11d3-9a0c-0305e82c3301/edit`. Page directives use the `guid`
+route constraint (`@page "/member/{Id:guid}"`, `@page "/member/{Id:guid}/edit"`), so
+the literal `/member/new` never matches the profile route. A value that is not a
+valid `Guid` matches no member route and falls through to the application's
+not-found handling; a well-formed `Guid` with no matching member shows the page's
+"Member not found" state.
 
 **Breadcrumbs / Back Links**
 
@@ -33,22 +47,31 @@
 **Page:** Team Directory
 
 **Purpose:**  
-The landing page. Shows all active team members and their associated skills. Users can search by name and filter by skill to locate team members with specific capabilities.
+The landing page shows active members, including those without skills. Members
+are ordered by name. The directory distinguishes people with the same name
+using their role, department and unique profile link.
 
 **Data Required:**
 - All active `TeamMember` records
 - Associated `Skill` records per member (used for filter chips and inline display)
-- Distinct skill list (for populating filter options)
+- Distinct skill names held by active members for the skill selector
 
 **Key Interactions:**
-- Free-text search field — filters the member list by name in real time
-- Skill filter — single or multi-select; narrows list to members who have all selected skills
+- Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
+- Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
+- Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
+- Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
+- Page through 12 members at a time. Announce the new page and move focus to the results when paging. Changing filters returns to the first page without taking focus from the controls.
 - Click a team member card/row — navigates to `/member/{id}`
 - "Add Team Member" button — navigates to `/member/new`
 
 **Navigation:**
 - → `/member/{id}` (click any member)
 - → `/member/new` (Add Team Member button)
+
+During US1, these links open a read-only directory entry and a notice about
+registration with a link back. T043 supplies the creation form. T050 supplies
+the full profile and edit link. The contracts below describe those later workflows.
 
 **Empty / Error States:**
 | Condition | Display |
@@ -96,7 +119,7 @@ Register a new team member. Captures name and an initial set of skills. On succe
 Read-only view of a single team member's full skill profile.
 
 **Route Parameter:**
-- `{id}` — integer primary key of the `TeamMember` record
+- `{id}` — `Guid` primary key of the `TeamMember` record (see [data model](../data-model.md)); constrained as `{id:guid}`
 
 **Data Required:**
 - `TeamMember` record matching `id`
@@ -128,7 +151,7 @@ Read-only view of a single team member's full skill profile.
 Edit an existing team member's profile — add new skills, remove existing skills, or update skill details.
 
 **Route Parameter:**
-- `{id}` — integer primary key of the `TeamMember` record
+- `{id}` — `Guid` primary key of the `TeamMember` record (see [data model](../data-model.md)); constrained as `{id:guid}`
 
 **Data Required:**
 - `TeamMember` record matching `id` (pre-populates the form)

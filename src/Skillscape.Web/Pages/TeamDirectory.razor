@@ -1,0 +1,223 @@
+@page "/"
+@page "/member/{MemberId:guid}"
+@using Skillscape.Core.Entities
+@implements IDisposable
+@inject TeamMemberService Members
+
+<PageTitle>@(MemberId.HasValue ? "Team member" : "Team directory") | Skillscape</PageTitle>
+
+@if (MemberId.HasValue)
+{
+    <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
+    <h1>Team member</h1>
+}
+else
+{
+    <div class="directory-heading">
+        <div>
+            <h1>Team directory</h1>
+            <p>Find teammates by name, skill or area of expertise.</p>
+        </div>
+        <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                   StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
+    </div>
+
+    <MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
+        <MudTextField T="string" @ref="_searchField" @bind-Value="_search" @bind-Value:after="FiltersChangedAsync"
+                      Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Outlined.Search" aria-label="Search by name or skill"
+                      Placeholder="Search by name or skill" />
+        <MudSelect T="string" @bind-Value="_skill" @bind-Value:after="FiltersChangedAsync"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
+                   aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
+            <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
+            @foreach (var skill in _result?.SkillNames ?? [])
+            {
+                <MudSelectItem @key="skill" T="string" Value="@skill">@skill</MudSelectItem>
+            }
+        </MudSelect>
+        <CategoryFilter @bind-Value="_category" @bind-Value:after="FiltersChangedAsync" />
+        @if (HasFilters)
+        {
+            <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
+                       OnClick="ClearFiltersAsync">Clear filters</MudButton>
+        }
+    </MudPaper>
+}
+
+@if (_loading)
+{
+    <div class="directory-loading" role="status">
+        <MudProgressCircular Indeterminate Size="Size.Small" Color="Color.Primary" aria-hidden="true" />
+        Loading team directory…
+    </div>
+}
+else if (_failed)
+{
+    <MudAlert Severity="Severity.Error" role="alert">
+        We couldn’t load the team directory. Please try again.
+        <MudButton OnClick="LoadAsync" Color="Color.Inherit">Retry</MudButton>
+    </MudAlert>
+}
+else if (_result is { } result)
+{
+    @if (MemberId.HasValue)
+    {
+        @if (result.Members.Count == 0)
+        {
+            <p role="status">Member not found</p>
+        }
+        else
+        {
+            <MemberCard Member="result.Members[0]" LinkToEntry="false" />
+        }
+    }
+    else if (result.MatchCount == 0)
+    {
+        <MudPaper Outlined Elevation="0" Class="directory-empty" role="status">
+            @if (result.ActiveCount == 0)
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.Groups" aria-hidden="true" />
+                <h2>Add the first team member</h2>
+                <p>Team members and their skills will appear here.</p>
+            }
+            else
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
+                <h2>No members match your search</h2>
+                <p>Try another name or skill, or clear your filters.</p>
+            }
+        </MudPaper>
+    }
+    else
+    {
+        var pageCount = 1 + (result.MatchCount - 1) / PageSize;
+        <p class="directory-count" role="status" tabindex="-1" @ref="_resultsHeading">
+            <span>@result.MatchCount @(result.MatchCount == 1 ? "member" : "members")</span>
+            @if (pageCount > 1)
+            {
+                <span>Page @result.Page of @pageCount</span>
+            }
+        </p>
+        <MudGrid Spacing="4">
+            @foreach (var member in result.Members)
+            {
+                <MudItem @key="member.Id" xs="12" sm="6" md="4">
+                    <MemberCard Member="member" />
+                </MudItem>
+            }
+        </MudGrid>
+        @if (pageCount > 1)
+        {
+            <MudPagination Count="@pageCount" Color="Color.Primary" BoundaryCount="1" MiddleCount="1"
+                           Selected="_page" SelectedChanged="ChangePageAsync" Class="directory-pages" />
+        }
+    }
+}
+
+@code {
+    private const int PageSize = 12;
+    private const int SearchDelayMilliseconds = 300;
+    private CancellationTokenSource? _pending;
+    private MudTextField<string>? _searchField;
+    private ElementReference _resultsHeading;
+    private bool _focusResults;
+    private DirectoryResult? _result;
+    private string? _search;
+    private string? _skill;
+    private SkillCategory? _category;
+    private int _page = 1;
+    private bool _loading;
+    private bool _failed;
+
+    /// <summary>When following a card link, show only this active directory entry.</summary>
+    [Parameter]
+    public Guid? MemberId { get; set; }
+
+    private bool HasFilters => !string.IsNullOrEmpty(_search) || _skill is not null || _category is not null;
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusResults && !_loading)
+        {
+            _focusResults = false;
+            if (!_failed && !MemberId.HasValue && _result?.MatchCount > 0)
+            {
+                await _resultsHeading.FocusAsync();
+            }
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        _search = null;
+        _skill = null;
+        _category = null;
+        await FiltersChangedAsync();
+        if (_searchField is not null && !MemberId.HasValue)
+        {
+            await _searchField.FocusAsync();
+        }
+    }
+
+    private Task FiltersChangedAsync()
+    {
+        _focusResults = false;
+        _page = 1;
+        return LoadAsync();
+    }
+
+    private Task ChangePageAsync(int page)
+    {
+        _focusResults = true;
+        _page = page;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _pending?.Cancel();
+        using var request = new CancellationTokenSource();
+        _pending = request;
+        _loading = true;
+        _failed = false;
+        try
+        {
+            var result = MemberId.HasValue
+                ? await Members.BrowseAsync(memberId: MemberId, pageSize: 1, cancellationToken: request.Token)
+                : await Members.BrowseAsync(_search, _category, _skill, _page, PageSize, cancellationToken: request.Token);
+            if (!request.IsCancellationRequested)
+            {
+                _result = result;
+                if (!MemberId.HasValue)
+                {
+                    _page = result.Page;
+                }
+            }
+        }
+        catch (Exception) when (request.IsCancellationRequested)
+        {
+            // An older read can finish after a newer filter selection or navigation.
+        }
+        catch (Exception)
+        {
+            _failed = true;
+        }
+        finally
+        {
+            if (_pending == request)
+            {
+                _pending = null;
+                _loading = false;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _pending?.Cancel();
+}

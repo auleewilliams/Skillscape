@@ -1,40 +1,57 @@
 # Skillscape
 
-Team skills management software for discovering technical skills and domain or
-business-application knowledge across a team.
+Skillscape is an internal team skills directory for finding colleagues with
+technical expertise or knowledge of business applications.
 
-The repository is currently in the specification stage: `Skillscape.sln` is empty,
-and application/test projects have not been scaffolded. The planned stack is
-.NET 10, ASP.NET Core / Blazor Server, MudBlazor, and EF Core with SQLite.
+[Milestone 03](https://github.com/auleewilliams/Skillscape/milestone/4) adds
+the read-only team directory. Browse active teammates, search by name or skill,
+and filter by category or a specific skill. Skill matches rank Expert first.
+Open a card to see all of that member’s skills. Registration and editing come
+in later milestones.
+
+## Get started
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and run these commands from the repository root.
+
+```sh
+dotnet restore Skillscape.sln
+dotnet build Skillscape.sln --no-restore
+dotnet test Skillscape.sln --no-build
+dotnet run --project src/Skillscape.Web --no-build
+```
+
+Open [https://localhost:7206](https://localhost:7206) to see the directory.
+The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
+A new database is empty. To try the filters and member cards, follow the
+[sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory).
+See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
+database overrides, EF tooling, dependency audits and coverage.
+Keep the app on localhost and use synthetic data only while the
+[authentication policy](docs/agent-workflow.md#known-document-conflicts) is unresolved.
 
 ## Working in this repository
 
-- [Agent instructions](AGENTS.md): shared guidance for coding agents.
-- [Agent workflow](docs/agent-workflow.md): setup status, verification, known
-  specification conflicts, and handoffs.
-- [Claude Code instructions](CLAUDE.md) and
-  [GitHub Copilot instructions](.github/copilot-instructions.md): tool entry points.
-- [Project constitution](.specify/memory/constitution.md): quality and governance.
 - [Feature specification](specs/001-skillscape-app/spec.md),
-  [implementation plan](specs/001-skillscape-app/plan.md), and
-  [tasks](specs/001-skillscape-app/tasks.md): intended application and delivery plan.
-
-The existing [quickstart](specs/001-skillscape-app/quickstart.md) describes the
-intended scaffolded application. Its commands and paths still need validation
-during implementation; consult the agent workflow before using them.
+  [implementation plan](specs/001-skillscape-app/plan.md) and
+  [tasks](specs/001-skillscape-app/tasks.md) define the scope and delivery order.
+- The [constitution](.specify/memory/constitution.md) sets quality and review requirements.
+- [Agent instructions](AGENTS.md) and the [workflow guide](docs/agent-workflow.md)
+  cover setup, open decisions, verification and handoffs.
+- [Claude Code](CLAUDE.md) and [GitHub Copilot](.github/copilot-instructions.md)
+  use the shared agent instructions.
 
 ## Repository layout
 
-The main paths currently in the repository. The planned `src/` and `tests/`
-directories do not exist yet.
-
 | Path | Contents |
 | --- | --- |
-| `Skillscape.sln` | Empty .NET solution, with no projects yet. |
-| [`specs/001-skillscape-app/`](specs/001-skillscape-app/) | Feature spec, plan, research, data model, tasks, quickstart, UI route contract (`contracts/`), and requirements checklist (`checklists/`). |
-| [`docs/`](docs/) | Agent workflow guide and the agent handoff template (`templates/`). |
-| [`.specify/`](.specify/) | Spec Kit configuration: constitution (`memory/`), document templates (`templates/`), PowerShell scripts (`scripts/powershell/`), and agent integration manifests and context-update scripts (`integrations/`). |
-| [`.claude/skills/`](.claude/skills/) | Spec Kit skills for Claude Code (`speckit-*`). |
-| [`.github/`](.github/) | GitHub Copilot instructions and the pull request template. |
-| `AGENTS.md`, `CLAUDE.md` | Shared and Claude Code–specific agent instructions. |
-| [`LICENSE`](LICENSE) | Project license. |
+| [Skillscape.sln](Skillscape.sln) | The six .NET 10 projects in the solution |
+| [src/](src/) | Core owns domain logic. Data references Core and uses EF Core with SQLite. Web references both and hosts Blazor Server. |
+| [tests/](tests/) | Core, Data and Web xUnit projects. Web also uses bUnit and an in-process test server. |
+| [Directory.Packages.props](Directory.Packages.props) and [Directory.Build.props](Directory.Build.props) | Central NuGet versions and shared build settings |
+| [dotnet-tools.json](dotnet-tools.json) | Repository-local EF CLI, restored with `dotnet tool restore` |
+| [specs/001-skillscape-app/](specs/001-skillscape-app/) | Feature documents, data model, UI route contract and checklist |
+| [docs/](docs/) | Agent workflow and handoff template |
+| [.specify/](.specify/) and [.claude/skills/](.claude/skills/) | Spec Kit templates, scripts, configuration and Claude skills |
+| [.github/](.github/) | [CI workflow](.github/workflows/ci.yml), Copilot guidance and pull request template |
+| [LICENSE](LICENSE) | Project license |

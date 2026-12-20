@@ -1,0 +1,20 @@
+<MudChipSet T="SkillCategory?" Class="category-filter" SelectedValue="Value" SelectedValueChanged="ValueChanged"
+            SelectionMode="SelectionMode.SingleSelection" role="group" aria-label="Skill category">
+    <MudChip T="SkillCategory?" Value="@((SkillCategory?)null)" aria-pressed="@Pressed(null)">All categories</MudChip>
+    <MudChip T="SkillCategory?" Value="SkillCategory.Technical" aria-pressed="@Pressed(SkillCategory.Technical)"
+             Icon="@Icons.Material.Outlined.Code">Technical</MudChip>
+    <MudChip T="SkillCategory?" Value="SkillCategory.DomainKnowledge" aria-pressed="@Pressed(SkillCategory.DomainKnowledge)"
+             Icon="@Icons.Material.Outlined.Business">Domain Knowledge</MudChip>
+</MudChipSet>
+
+@code {
+    /// <summary>Selected category, or null for all categories.</summary>
+    [Parameter]
+    public SkillCategory? Value { get; set; }
+
+    /// <summary>Notifies the directory when the category selection changes.</summary>
+    [Parameter]
+    public EventCallback<SkillCategory?> ValueChanged { get; set; }
+
+    private string Pressed(SkillCategory? category) => Value == category ? "true" : "false";
+}

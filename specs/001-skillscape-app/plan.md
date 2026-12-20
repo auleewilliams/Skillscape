@@ -5,7 +5,7 @@
 
 ## Summary
 
-Build a browser-based internal web application that replaces a team skills Excel spreadsheet. Team members self-register, maintain their own skill profiles (technical and domain/application knowledge), and the full team's skills are immediately browsable and searchable by anyone with access. No authentication is required. Built with ASP.NET Core 10 + Blazor Server + SQLite via Entity Framework Core.
+Build a browser-based internal web application that replaces a team skills Excel spreadsheet. Team members self-register, maintain their own skill profiles (technical and domain/application knowledge), and the full team's skills are immediately browsable and searchable by anyone with access. The specification proposes open access. Authentication and protection of personal data remain unresolved under the constitution. Limit the foundation to local development with synthetic data.
 
 ## Technical Context
 
@@ -27,13 +27,58 @@ Build a browser-based internal web application that replaces a team skills Excel
 | Principle | Status | Notes |
 |-----------|--------|-------|
 | I — Code Quality | PASS | XML docs on all domain types and public services; proficiency/category as enums (no magic strings); SRP enforced via layered architecture |
-| II — TDD (NON-NEGOTIABLE) | PASS | xUnit + bUnit; Red-Green-Refactor enforced; 80% coverage target for Domain and Application layers; integration tests for EF Core repositories |
-| III — UX Consistency | PASS | MudBlazor provides unified design system with built-in WCAG 2.1 AA accessibility; no bespoke one-off components unless documented |
-| IV — Performance | PASS | EF Core with indexed SQLite queries; autocomplete uses server-side filtered queries; 200ms p95 target met by design at this scale |
-| V — Clean Architecture | PASS | Three-layer split: Core (domain + application) -> Data (EF Core infrastructure) -> Web (Blazor UI); domain has zero infrastructure dependencies |
-| Security & Data | NOTE | Authentication intentionally omitted per spec (replacing zero-security Excel sheet); input validation MUST be enforced at Blazor form boundary and service layer; no secrets in source control |
+| II — TDD (NON-NEGOTIABLE) | Verify | Write tests first. Require 80% coverage for business logic and SQLite integration tests for persistence. Hosted CI remains a merge gate. |
+| III — UX Consistency | Verify | Use MudBlazor. Check semantics and keyboard access as components are introduced. T061 covers the full accessibility review. |
+| IV — Performance | Target | The figures above are targets. T062 covers query profiling with directory data. |
+| V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
+| Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
-**Complexity Tracking**: No constitution violations requiring justification.
+## Application foundation
+
+- Use client-generated `Guid` identifiers for members and skills, including
+  [member routes](contracts/ui-routes.md). Use the [data model](data-model.md)
+  for lengths, enum values, key order and deletion rules. Only `Skill.Name`
+  is unique among names. The member name index allows duplicates.
+- Core validates entity input and owns the application interfaces. Future
+  application services consume focused persistence interfaces defined in Core.
+  Data implements them with EF Core. Web composes the dependencies.
+- Web registers `IDbContextFactory<AppDbContext>` with SQLite. Each operation
+  creates and asynchronously disposes its own context, awaits its queries and
+  materializes results before returning. Never hold a context in a component
+  or circuit-scoped service. Overlapping operations use different contexts.
+- Register the factory and configure `DefaultConnection` before generating
+  `InitialCreate` so EF tooling can use the Web startup project. The host
+  applies migrations once at startup with a separate, short-lived context
+  before accepting requests. The default relative SQLite path is resolved
+  from the Web content root. Tests override it with isolated databases.
+- T028 replaced the landing page with the directory. The MudBlazor providers and router share the
+  interactive server render mode in `App.razor`. The shell uses a light
+  palette and does not subscribe the circuit to system theme changes.
+
+## Team directory (T018–T029)
+
+- The [US1 acceptance scenarios](spec.md#user-story-1---browse-team-skills-directory-priority-p1)
+  and FR-006 require searching for skill names as well as member names.
+  [Directory controls](contracts/ui-routes.md#get-) combine partial text,
+  a single exact skill and a category. The specialized autocomplete and
+  expert finder in T051–T055 remain separate work.
+- [T023's issue](https://github.com/auleewilliams/Skillscape/issues/26)
+  proposed injecting the context into Core. That would introduce a cycle.
+  The scoped `TeamMemberService` uses a reader defined in Core. The Data
+  implementation uses a fresh context per read and a deferred SQLite
+  transaction. A read sees committed data without reserving the writer slot.
+- Data projects active profiles with their matching proficiency scores and
+  reads the distinct skill names used by active members. Core applies
+  case-insensitive Unicode name matching and ranks the candidates before
+  paging. Only the resulting 12 cards need assignment details. The directory
+  shows three skills per category initially, prioritizing matches, and can
+  expand the remaining skills inline.
+- Query filters protect both members and assignments. Keep an empty
+  directory distinct from a filtered search with no matches. Ignore stale
+  completions when the filter changes and keep the inputs available on errors.
+- Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
+  Keep this milestone read-only. The [sample directory](quickstart.md#try-the-sample-directory)
+  is a separate local example. Do not insert demo data at startup.
 
 ## Project Structure
 
@@ -45,9 +90,10 @@ specs/001-skillscape-app/
 +-- research.md          # Phase 0 output
 +-- data-model.md        # Phase 1 output
 +-- quickstart.md        # Phase 1 output
++-- examples/            # Optional local walkthrough with synthetic directory data
 +-- contracts/           # Phase 1 output
 |   +-- ui-routes.md
-+-- tasks.md             # Phase 2 output (/speckit.tasks - not created here)
++-- tasks.md             # Implementation tasks and progress
 ```
 
 ### Source Code (repository root)
@@ -57,6 +103,7 @@ src/
 +-- Skillscape.Core/             # Domain entities, enums, application services, interfaces
 |   +-- Entities/
 |   +-- Enums/
+|   +-- Models/
 |   +-- Services/
 |   +-- Interfaces/
 +-- Skillscape.Data/             # EF Core DbContext, migrations, repository implementations
@@ -69,13 +116,13 @@ src/
     |   +-- Directory/
     |   +-- Profile/
     |   +-- Skills/
-    +-- Pages/
+    +-- Pages/                   # Routable pages, including TeamDirectory at /
     +-- Program.cs
 
 tests/
 +-- Skillscape.Core.Tests/       # Unit tests for domain logic and application services
-+-- Skillscape.Data.Tests/       # Integration tests for EF Core repositories (SQLite in-memory)
-+-- Skillscape.Web.Tests/        # bUnit component tests for Blazor UI
++-- Skillscape.Data.Tests/       # SQLite in-memory and temporary-file integration tests
++-- Skillscape.Web.Tests/        # bUnit component tests and in-process Web host tests
 
 Directory.Packages.props         # Central Package Management - all NuGet versions declared here
 Directory.Build.props            # Shared MSBuild properties (TreatWarningsAsErrors, Nullable, etc.)

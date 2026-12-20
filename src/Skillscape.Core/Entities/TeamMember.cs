@@ -1,0 +1,68 @@
+using Skillscape.Core.Enums;
+
+namespace Skillscape.Core.Entities;
+
+/// <summary>A directory profile whose skills are retained after archiving.</summary>
+public sealed class TeamMember
+{
+    private readonly List<TeamMemberSkill> _skills = [];
+
+    /// <summary>Creates an active member with a name and optional identifying details.</summary>
+    public TeamMember(string name, string? role = null, string? department = null)
+    {
+        Name = ProfileText.Required(name);
+        Role = ProfileText.Optional(role);
+        Department = ProfileText.Optional(department);
+        CreatedAt = UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Identifies this member independently of their display name.</summary>
+    public Guid Id { get; private set; } = Guid.NewGuid();
+
+    /// <summary>The trimmed display name. Different members can share a name.</summary>
+    public string Name { get; private set; }
+
+    /// <summary>The member's optional role.</summary>
+    public string? Role { get; private set; }
+
+    /// <summary>The member's optional department.</summary>
+    public string? Department { get; private set; }
+
+    /// <summary>Whether the member is hidden from the directory and searches.</summary>
+    public bool IsArchived { get; private set; }
+
+    /// <summary>When the member was created, in UTC.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>When the member was last changed, in UTC.</summary>
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>The member's skill assignments and their proficiency levels.</summary>
+    public ICollection<TeamMemberSkill> Skills => _skills.AsReadOnly();
+
+    /// <summary>Assigns a distinct skill and records its starting proficiency.</summary>
+    public TeamMemberSkill AssignSkill(Skill skill, Proficiency proficiency)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        if (_skills.Any(link => link.SkillId == skill.Id || link.Skill?.Name == skill.Name))
+        {
+            throw new InvalidOperationException("This skill is already assigned to the member.");
+        }
+
+        var assignment = new TeamMemberSkill(this, skill, proficiency);
+        _skills.Add(assignment);
+        skill.AddAssignment(assignment);
+        UpdatedAt = assignment.LastUpdatedAt;
+        return assignment;
+    }
+
+    /// <summary>Hides this member without deleting their profile or assignments.</summary>
+    public void Archive()
+    {
+        if (!IsArchived)
+        {
+            IsArchived = true;
+            UpdatedAt = DateTimeOffset.UtcNow;
+        }
+    }
+}

@@ -17,15 +17,17 @@
 
 ## Phase 1: Setup
 
-**Purpose**: Scaffold solution, configure shared build infrastructure and NuGet packages.
+The [01 - Project Setup milestone](https://github.com/auleewilliams/Skillscape/milestone/2)
+covers the solution, shared build settings and NuGet packages. The
+[quickstart](quickstart.md) describes how to verify this scaffold locally.
 
-- [ ] T001 Create .NET 10 solution file: `dotnet new sln -n Skillscape` at repo root
-- [ ] T002 Create source projects: `dotnet new classlib -n Skillscape.Core -o src/Skillscape.Core`, `dotnet new classlib -n Skillscape.Data -o src/Skillscape.Data`, `dotnet new blazorserver -n Skillscape.Web -o src/Skillscape.Web` and add all three to Skillscape.sln
-- [ ] T003 Create test projects: `dotnet new xunit -n Skillscape.Core.Tests -o tests/Skillscape.Core.Tests`, `dotnet new xunit -n Skillscape.Data.Tests -o tests/Skillscape.Data.Tests`, `dotnet new xunit -n Skillscape.Web.Tests -o tests/Skillscape.Web.Tests` and add all three to Skillscape.sln
-- [ ] T004 Add project references: Core.Tests → Core; Data → Core; Data.Tests → Data + Core; Web → Core + Data; Web.Tests → Web + Core + Data
-- [ ] T005 Create `Directory.Packages.props` at solution root with `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` and declare versions for: `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector`
-- [ ] T006 [P] Create `Directory.Build.props` at solution root: enable `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `<LangVersion>latest</LangVersion>`
-- [ ] T007 [P] Remove boilerplate from all generated projects (delete placeholder classes, sample pages, WeatherForecast, Counter components); confirm `dotnet build` passes clean
+- [x] T001 Preserve the existing `Skillscape.sln` at the repository root.
+- [x] T002 Add `Skillscape.Core` and `Skillscape.Data` class libraries and the `Skillscape.Web` Blazor Web App to the solution under `src/`. The .NET 10 template for Blazor Server is `dotnet new blazor --interactivity Server --all-interactive --empty`.
+- [x] T003 Add matching `Skillscape.Core.Tests`, `Skillscape.Data.Tests` and `Skillscape.Web.Tests` xUnit projects under `tests/`.
+- [x] T004 Wire Data → Core, Web → Core + Data, Core.Tests → Core, Data.Tests → Data + Core, Web.Tests → Web + Core + Data.
+- [x] T005 Enable Central Package Management in `Directory.Packages.props` for `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Tools`, `MudBlazor`, `xunit`, `xunit.runner.visualstudio`, `bunit`, `Moq`, `coverlet.collector` and `Microsoft.NET.Test.Sdk`. Keep versions out of individual project files.
+- [x] T006 [P] Enable nullable reference types, implicit usings, warnings as errors and the latest C# language version in `Directory.Build.props`.
+- [x] T007 [P] Remove template placeholders, sample pages and unused assets. Keep a minimal local home page at `/` until T028 replaces it. Verify a clean build and test run.
 
 **Checkpoint**: `dotnet build` and `dotnet test` both pass with no errors
 
@@ -33,26 +35,37 @@
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: Domain entities, enums, database context, migrations and app bootstrap — MUST be complete before any user story work begins.
+[02 - Application Foundation](https://github.com/auleewilliams/Skillscape/milestone/3)
+covers the domain model, SQLite database and MudBlazor shell. Follow the
+[foundation decisions](plan.md#application-foundation) and test each
+change first. Configure T016 and the factory portion of T015 before running
+the T014 CLI command. Enable startup migration after T014.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T008 [P] Create `SkillCategory` enum in `src/Skillscape.Core/Enums/SkillCategory.cs` with values: `Technical = 1`, `DomainKnowledge = 2`; add XML doc comments
-- [ ] T009 [P] Create `Proficiency` enum in `src/Skillscape.Core/Enums/Proficiency.cs` with ordered values: `Beginner = 1`, `Intermediate = 2`, `Expert = 3`; add XML doc comments
-- [ ] T010 [P] Create `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`: Id (Guid), Name (string, required), Role (string?), Department (string?), IsArchived (bool, default false), CreatedAt (DateTimeOffset), UpdatedAt (DateTimeOffset), Skills (ICollection<TeamMemberSkill>); add XML doc comments
-- [ ] T011 [P] Create `Skill` entity in `src/Skillscape.Core/Entities/Skill.cs`: Id (Guid), Name (string, normalised), DisplayName (string), Category (SkillCategory), BusinessApplication (string?), CreatedAt (DateTimeOffset), TeamMembers (ICollection<TeamMemberSkill>); add XML doc comments
-- [ ] T012 Create `TeamMemberSkill` join entity in `src/Skillscape.Core/Entities/TeamMemberSkill.cs`: TeamMemberId (Guid, FK), SkillId (Guid, FK), Proficiency (Proficiency), LastUpdatedAt (DateTimeOffset), navigation properties; add XML doc comments
-- [ ] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, EF Core global query filter `IsArchived == false` on TeamMember, all six indexes from data-model.md, cascade/restrict delete rules
-- [ ] T014 Add initial EF Core migration: `dotnet ef migrations add InitialCreate --project src/Skillscape.Data --startup-project src/Skillscape.Web`; verify generated migration matches data-model.md schema
-- [ ] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `AppDbContext` with SQLite connection string from `appsettings.json`, call `db.Database.MigrateAsync()` on startup, register `MudBlazor` services, register application services (to be added per phase)
-- [ ] T016 Create `appsettings.json` connection string in `src/Skillscape.Web/appsettings.json`: `"ConnectionStrings": { "DefaultConnection": "Data Source=skillscape.db" }`
-- [ ] T017 Create `MainLayout.razor` in `src/Skillscape.Web/Components/Layout/MainLayout.razor`: MudBlazor `MudLayout` shell with `MudAppBar` (app title "Skillscape"), `MudNavMenu`, and `MudMainContent`; wire up `MudThemeProvider`, `MudDialogProvider`, `MudSnackbarProvider` in `App.razor`
+- [x] T008 [P] Create `SkillCategory` enum in `src/Skillscape.Core/Enums/SkillCategory.cs` with values: `Technical = 1`, `DomainKnowledge = 2`; add XML doc comments
+- [x] T009 [P] Create `Proficiency` enum in `src/Skillscape.Core/Enums/Proficiency.cs` with ordered values: `Beginner = 1`, `Intermediate = 2`, `Expert = 3`; add XML doc comments
+- [x] T010 [P] Create `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`: Id (Guid), Name (string, required), Role (string?), Department (string?), IsArchived (bool, default false), CreatedAt (DateTimeOffset), UpdatedAt (DateTimeOffset), Skills (ICollection<TeamMemberSkill>); add XML doc comments
+- [x] T011 [P] Create `Skill` entity in `src/Skillscape.Core/Entities/Skill.cs`: Id (Guid), Name (string, normalised), DisplayName (string), Category (SkillCategory), BusinessApplication (string?), CreatedAt (DateTimeOffset), TeamMembers (ICollection<TeamMemberSkill>); add XML doc comments
+- [x] T012 Create `TeamMemberSkill` join entity in `src/Skillscape.Core/Entities/TeamMemberSkill.cs`: TeamMemberId (Guid, FK), SkillId (Guid, FK), Proficiency (Proficiency), LastUpdatedAt (DateTimeOffset), navigation properties; add XML doc comments
+- [x] T013 Create `AppDbContext` in `src/Skillscape.Data/Context/AppDbContext.cs`: configure entity tables, composite PK for TeamMemberSkill, matching global filters for active members and their assignments, all six indexes from data-model.md, cascade/restrict delete rules
+- [x] T014 Add initial EF Core migration: `dotnet ef migrations add InitialCreate --project src/Skillscape.Data --startup-project src/Skillscape.Web`; verify generated migration matches data-model.md schema
+- [x] T015 Configure `Program.cs` in `src/Skillscape.Web/Program.cs`: register `IDbContextFactory<AppDbContext>` with SQLite configuration from `appsettings.json`, call `db.Database.MigrateAsync()` on a dedicated startup context, register `MudBlazor` services, register application services (to be added per phase)
+- [x] T016 Create `appsettings.json` connection string in `src/Skillscape.Web/appsettings.json`: `"ConnectionStrings": { "DefaultConnection": "Data Source=skillscape.db" }`
+- [x] T017 Create `MainLayout.razor` in `src/Skillscape.Web/Components/Layout/MainLayout.razor`: MudBlazor `MudLayout` shell with `MudAppBar` (app title "Skillscape"), `MudNavMenu`, and `MudMainContent`; wire up `MudThemeProvider`, `MudPopoverProvider`, `MudDialogProvider` and `MudSnackbarProvider` in `App.razor`
 
-**Checkpoint**: `dotnet run` starts the app; SQLite database is created; MudBlazor shell renders with no errors
+**Checkpoint**: Run the [local verification steps](quickstart.md#run-locally).
+The host applies `InitialCreate` to a fresh SQLite file, preserves data on restart
+and serves the interactive MudBlazor shell. Task checks record local verification.
+Follow the [development workflow](../../.specify/memory/constitution.md#development-workflow)
+for hosted CI and author review before merging.
 
 ---
 
 ## Phase 3: User Story 1 — Browse Team Skills Directory (Priority: P1) 🎯 MVP
+
+[Milestone 03](https://github.com/auleewilliams/Skillscape/milestone/4) follows
+the [directory design](plan.md#team-directory-t018t029) and [route contract](contracts/ui-routes.md#get-).
 
 **Goal**: Any visitor can open the app and see a searchable, filterable directory of all active team members and their skills.
 
@@ -60,23 +73,27 @@
 
 ### Tests for User Story 1 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T018 [P] [US1] Write unit tests for `TeamMemberService.GetActiveMembersAsync` (returns only non-archived members, ordered by name) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T019 [P] [US1] Write unit tests for `TeamMemberService.SearchByNameAsync` (case-insensitive partial match, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T020 [P] [US1] Write unit tests for `TeamMemberService.FilterByCategoryAsync` (returns members with at least one skill in given category) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T021 [P] [US1] Write integration test confirming `AppDbContext` global query filter excludes archived members in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs`
-- [ ] T022 [P] [US1] Write bUnit component test for `TeamDirectory.razor`: renders member cards, search input filters list, empty state shown when no results in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
+- [x] T018 [P] [US1] Write unit tests for `TeamMemberService.GetActiveMembersAsync` (returns only non-archived members, ordered by name) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T019 [P] [US1] Write unit tests for `TeamMemberService.SearchByNameAsync` (case-insensitive partial match, excludes archived) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T020 [P] [US1] Write unit tests for `TeamMemberService.FilterByCategoryAsync` (returns members with at least one skill in given category) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T021 [P] [US1] Extend the existing SQLite archive-filter test in `tests/Skillscape.Data.Tests/Context/AppDbContextTests.cs` to cover the directory reader and archived-only skills
+- [x] T022 [P] [US1] Write bUnit component test for `TeamDirectory.razor`: renders member cards, search input filters list, empty state shown when no results in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
 
 ### Implementation for User Story 1
 
-- [ ] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` with direct `AppDbContext` injection; add XML doc comments
-- [ ] T024 [US1] Register `TeamMemberService` as scoped in `src/Skillscape.Web/Program.cs`
-- [ ] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
-- [ ] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
-- [ ] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
-- [ ] T028 [US1] Create `TeamDirectory.razor` page in `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
-- [ ] T029 [US1] Wire real-time search and category filter in `TeamDirectory.razor`: debounce name input (300ms), call `TeamMemberService` on change, update rendered member list reactively
+- [x] T023 [US1] Implement `TeamMemberService` in `src/Skillscape.Core/Services/TeamMemberService.cs`: `GetActiveMembersAsync`, `SearchByNameAsync`, `FilterByCategoryAsync` through a Core-defined persistence interface implemented in Data using a context per operation; add XML doc comments
+- [x] T024 [US1] Register `TeamMemberService` as scoped in `src/Skillscape.Web/Program.cs`
+- [x] T025 [P] [US1] Create `SkillChip` component in `src/Skillscape.Web/Components/Skills/SkillChip.razor`: renders a `MudChip` showing skill DisplayName, proficiency badge, and category colour
+- [x] T026 [P] [US1] Create `CategoryFilter` component in `src/Skillscape.Web/Components/Directory/CategoryFilter.razor`: `MudSelect` or `MudChipSet` for Technical / Domain Knowledge filter; emits `EventCallback<SkillCategory?>`
+- [x] T027 [P] [US1] Create `MemberCard` component in `src/Skillscape.Web/Components/Directory/MemberCard.razor`: displays member name, role, department, and a row of `SkillChip` components; clicking navigates to `/member/{id}`
+- [x] T028 [US1] Replace `Home.razor` with `src/Skillscape.Web/Pages/TeamDirectory.razor` (`@page "/"`): `MudTextField` for name search, `CategoryFilter`, `MudGrid` of `MemberCard` items, empty state with "Add the first team member" prompt, error state with retry, "Add Team Member" `MudButton` navigating to `/member/new`
+- [x] T029 [US1] Wire live name and skill search in `TeamDirectory.razor` (FR-006), debounce text input (300 ms), combine the exact skill and category filters, call `TeamMemberService` on change and update the list reactively
 
-**Checkpoint**: User Story 1 fully functional — directory renders, search and filter work, empty state shows correctly
+**Local checkpoint** — The [sample walkthrough](quickstart.md#try-the-sample-directory)
+covers active members, duplicate names, skill ranking and combined filters.
+Tests also cover empty and error states, paging and archive visibility.
+These task checks record local verification. Hosted CI and author review
+remain required before merge.
 
 ---
 
@@ -229,7 +246,7 @@ T027 — MemberCard.razor
 2. Complete Phase 2: Foundational
 3. Complete Phase 3: User Story 1 (directory browse)
 4. **STOP and VALIDATE**: demo the searchable directory with seeded data
-5. Deploy / share for feedback before building edit flows
+5. Keep demos local and synthetic until authentication and data protection are resolved and deployment is authorized.
 
 ### Incremental Delivery
 

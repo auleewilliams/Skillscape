@@ -5,12 +5,14 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-This repository currently contains specifications, Spec Kit tooling, and an empty
-`Skillscape.sln`. There are no application or test projects, shared build/package
-properties, migrations, or CI workflows yet. Check the actual tree at the start of
-each task; planned files and unchecked tasks are not implemented features.
+Phases 1–3 (T001–T029) provide the solution, CI workflow, domain model,
+SQLite persistence and a read-only MudBlazor directory at `/`. The Web host
+migrates its configured file at startup. The directory links to a read-only
+entry and a registration notice. Replace those destinations in T050 and
+T043 respectively. Profile management and the dedicated expert finder are
+later work. Check the actual tree at the start of each task.
 
-The planned stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
+The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
 EF Core 10 with SQLite, and xUnit / bUnit / Moq. Do not introduce a separate SPA,
 API project, database platform, or external runtime service without a requirement.
 
@@ -32,28 +34,28 @@ Continue independent work while an unresolved decision is pending.
 
 ## Architecture and implementation
 
-The planned source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
+The source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
 `src/Skillscape.Web`, with matching projects under `tests/`.
 
 - Core owns domain entities, business rules, and application interfaces. It must
   not reference Data, EF Core, Blazor, or other infrastructure.
 - Data owns EF Core mappings, migrations, and persistence implementations; it may
   depend on Core. Web owns UI and dependency-injection composition.
-- Follow inward dependencies. Some current tasks incorrectly inject Data's
-  `AppDbContext` into Core; reconcile those tasks before implementing them.
-- Use NuGet Central Package Management when scaffolding: versions belong in
-  `Directory.Packages.props`, not individual `PackageReference` elements.
+- Follow inward dependencies. Define application persistence interfaces in Core
+  and implement them in Data. Keep `AppDbContext` out of Core.
+- Use NuGet Central Package Management. Define versions in
+  `Directory.Packages.props` and omit them from `PackageReference` elements.
 - Use nullable reference types, meaningful names, focused classes, enums for
   category/proficiency, and XML documentation for public APIs and domain types.
 - Use MudBlazor and consistent accessible interactions. Include loading, empty,
   validation, not-found, and recoverable error states where applicable.
-- Keep database operations asynchronous. Choose and document a safe DbContext
-  lifetime for Blazor before implementing persistence; do not assume that a
-  circuit-scoped context is safe for overlapping operations.
+- Keep database operations asynchronous. Use `IDbContextFactory<AppDbContext>`
+  to create and dispose a context per operation. Never share a context across
+  concurrent operations or a Blazor circuit.
 
 ## Domain rules to preserve
 
-- `TeamMember`, `Skill`, and `TeamMemberSkill` form the planned domain model.
+- `TeamMember`, `Skill`, and `TeamMemberSkill` form the domain model.
 - Categories are `Technical` and `DomainKnowledge`; business application is an
   optional field, not a third category.
 - Proficiency is ordered `Beginner`, `Intermediate`, `Expert`; skill-search results
@@ -80,10 +82,9 @@ The planned source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, an
 5. Update task checkboxes only for completed work, and distinguish local verification
    from CI results. Finish with changed files, checks, limitations, and next steps.
 
-See the workflow guide for current inspection commands and commands that become
-usable after scaffolding. Do not claim build, test, coverage, accessibility, or
-performance success without evidence. Performance targets in the plan are targets,
-not measured results.
+See the workflow guide for current inspection and verification commands.
+Do not claim build, test, coverage, accessibility, or performance success
+without evidence. Treat performance figures in the plan as targets until measured.
 
 ## Safety and review
 
@@ -93,11 +94,12 @@ not measured results.
   workflow guide is unresolved. This setup does not grant deployment permission.
 - Do not disable safeguards, rewrite history, reset a database, publish, or send
   external messages without authorization covering that action.
-- Feature work belongs on a spec-linked branch, not directly on `main`. The
-  constitution requires peer approval before merge and prohibits self-merges.
+- Keep feature work on a spec-linked branch and use a pull request to merge into
+  `main`. Authors may merge their own PRs under the constitution's
+  [development workflow](.specify/memory/constitution.md#development-workflow).
+  Peer review is optional.
 - If multiple agents are used, give each a bounded scope and clear file ownership;
-  coordinate changes to shared files and verify the combined result. An agent
-  handoff or automated review does not replace required peer approval.
+  coordinate changes to shared files and verify the combined result.
 
 ## Code Review Rules
 

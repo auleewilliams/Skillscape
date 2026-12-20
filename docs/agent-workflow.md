@@ -33,40 +33,56 @@ dotnet --info
 dotnet sln Skillscape.sln list
 ```
 
-The solution currently has no projects. There is no established application build,
-test, lint, or CI pipeline. Do not scaffold the app simply to verify a documentation
-change. Check installed templates with `dotnet new list` when doing setup rather
-than blindly copying the template command from task T002. Preserve the existing
-solution instead of recreating it just because T001 remains unchecked.
+The solution contains Core, Data and Web with matching test projects. The
+[team directory](../specs/001-skillscape-app/plan.md#team-directory-t018t029)
+has tests for matching and ranking, SQLite visibility and concurrency, host
+routing and component interaction. Use the [sample directory](../specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
+for a local walkthrough. Put routable components in `src/Skillscape.Web/Pages/`.
+When replacing the US1 entry or registration notice, remove the corresponding
+route from `TeamDirectory.razor` or `Registration.razor` to avoid duplicate routes.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,
-then refactor and rerun checks. Use the planned Core/Data/Web test split in the
-plan and tasks; the quickstart's single test-project tree is inconsistent with it.
+then refactor and rerun checks. Put tests in the Core/Data/Web test project that
+matches the code under test.
 
-## Commands after scaffolding
+## Build and test commands
 
-These are intended commands, not a claim that the required projects, tools, or
-configuration exist yet. Confirm paths and SDK/tool versions after setup.
+Use the [quickstart](../specs/001-skillscape-app/quickstart.md) for the .NET 10
+SDK and local HTTPS setup. To reproduce the [CI workflow](../.github/workflows/ci.yml)
+from the repository root, run the following commands.
 
 ```sh
 dotnet restore Skillscape.sln
-dotnet build Skillscape.sln --no-restore
-dotnet test Skillscape.sln --no-build
-dotnet run --project src/Skillscape.Web
+dotnet build Skillscape.sln --configuration Release --no-restore
+dotnet format Skillscape.sln --verify-no-changes --no-restore
+dotnet test Skillscape.sln --configuration Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
 ```
 
-Once EF tooling, the Data project, startup configuration, and migrations exist,
-apply migrations only to the intended local development database:
+`dotnet run --project src/Skillscape.Web` starts the local host and applies pending
+migrations. Do not expose it beyond localhost while the authentication conflict
+below is unresolved.
+
+Restore audits direct and transitive dependencies. Review a failing package
+with `dotnet nuget why Skillscape.sln <package-id>` and update the version in
+`Directory.Packages.props`. Keep warnings as errors in `Directory.Build.props`.
+Use `dotnet test Skillscape.sln --list-tests` to inspect test discovery. Verify
+results from all three test projects.
+
+The Web host resolves the default SQLite file relative to its content root.
+Use the [quickstart](../specs/001-skillscape-app/quickstart.md#sqlite-and-migrations)
+to override the database for a test run. Check the model against the migration
+snapshot with the repository's EF tool.
 
 ```sh
-dotnet ef database update --project src/Skillscape.Data --startup-project src/Skillscape.Web
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes --project src/Skillscape.Data --startup-project src/Skillscape.Web
 ```
 
-Check the connection string and working directory first: a relative SQLite path
-depends on runtime configuration. Never delete or reset a database as a routine
-check. Add a coverage command only after a coverage collector is configured and
-verified; inspect test discovery and results, not only the process exit code.
+Use `Database.MigrateAsync()` in SQLite integration tests so schema changes
+exercise the actual migrations. Keep tests isolated from development data and
+never reset a database as a routine check. For business logic, use the
+quickstart's coverage command and check the number of executable lines.
 
 ## Existing Spec Kit integration
 
@@ -91,12 +107,14 @@ quietly encode a new requirement in application code. Independent work can proce
 
 | Topic | Evidence | Required handling |
 | --- | --- | --- |
-| Authentication and personal data | The constitution requires authentication/authorization and encryption of sensitive data. The spec and research intentionally omit authentication; the plan labels this a note. | Obtain a project decision and use the constitution's amendment process if changing policy. The plan's note is not an exemption. Do not deploy or expose the unauthenticated design in the meantime. |
-| Core persistence dependencies | The plan keeps Core independent and Data dependent on Core, but T023 injects Data's `AppDbContext` into a service in Core; research recommends direct injection. | Reconcile service placement and persistence interfaces without creating a Core/Data dependency cycle. Document the chosen design before coding it. |
-| Member IDs | The data model and tasks use `Guid`; the route contract describes integer IDs. | Align the contract and implementation plan before implementing routes. Do not mix identifier types. |
-| Setup instructions | The solution already exists; T001 recreates it. T002 names a template that must be checked against the installed SDK. The quickstart shows one test project; the plan/tasks show three. | Verify actual SDK templates and paths during scaffolding, then update the affected instructions. |
-| Archive metadata and restoration | Research mentions `ArchivedAt` and restoration; the data model has no `ArchivedAt` and explicitly defines no restore workflow. | Do not add restoration or fields from research alone; reconcile scope with the spec and model. |
-| EF lifetime | Research assumes a circuit-scoped `DbContext` provides safe per-user access. | Verify current Blazor/EF guidance and define context ownership and concurrent-operation handling before implementing data access. |
+| Authentication and personal data | The constitution requires authentication, authorization and encryption. FR-002 proposes unauthenticated access. | Obtain a project decision and use the constitution's amendment process if changing policy. Keep the app local and synthetic in the meantime. |
+
+The [foundation design](../specs/001-skillscape-app/plan.md#application-foundation)
+resolves the earlier conflicts over member IDs, persistence boundaries and
+context lifetime. Both member routes and the model use `Guid`. Keep EF in Data
+and the Web composition root. Use a factory-created context for each operation.
+The initial archive model retains assignments and has no restore workflow.
+T056 reserves `ArchivedAt` for a later migration.
 
 ## Handoffs and reviews
 
@@ -109,8 +127,12 @@ such as `Program.cs`, package properties, migrations, and task lists need an own
 Before review, inspect the entire diff, run appropriate verification, update relevant
 documentation, and list any checks that could not run. The
 [PR template](../.github/pull_request_template.md) captures spec linkage,
-constitution compliance, and evidence. Required CI checks and peer approval remain
-merge gates even when an agent has reviewed the work.
+constitution compliance, and evidence.
+
+Under the [development workflow](../.specify/memory/constitution.md#development-workflow),
+authors may merge their own PRs once CI passes on the latest commit and they
+have reviewed the final diff, verification results and Constitution Check.
+Peer review is optional.
 
 Maintain these instructions when scaffolding, commands, architecture, or policy
 changes. Keep project facts in `AGENTS.md`, longer procedures here, and tool-specific
