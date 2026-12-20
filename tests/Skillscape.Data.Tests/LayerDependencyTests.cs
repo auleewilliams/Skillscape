@@ -1,46 +1,38 @@
+using Microsoft.Extensions.DependencyModel;
+
 namespace Skillscape.Data.Tests;
 
-/// <summary>
-/// Guards the inward dependency rule from AGENTS.md: Data may depend on Core,
-/// but must not depend on the Web composition root or Blazor.
-/// </summary>
+/// <summary>Checks the Data project's resolved runtime dependencies.</summary>
 public class LayerDependencyTests
 {
+    /// <summary>Data depends on Core and SQLite, with EF tools confined to development.</summary>
     [Fact]
-    public void Data_build_output_has_no_web_or_ui_assemblies()
+    public void Data_provides_the_sqlite_provider_without_shipping_design_tools()
     {
-        // The test project references only Data and Core, so anything Data pulls
-        // in transitively is copied next to this test assembly.
-        string[] forbiddenPrefixes = ["Skillscape.Web", "MudBlazor", "Microsoft.AspNetCore.Components"];
+        var dependencies = GetDataDependencies();
 
-        var offending = Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll")
-            .Select(Path.GetFileName)
-            .Where(file => forbiddenPrefixes.Any(prefix => file!.StartsWith(prefix, StringComparison.Ordinal)))
-            .ToList();
-
-        Assert.Empty(offending);
+        Assert.Contains("Skillscape.Core", dependencies);
+        Assert.Contains("Microsoft.EntityFrameworkCore.Sqlite", dependencies);
+        Assert.DoesNotContain("Microsoft.EntityFrameworkCore.Tools", dependencies);
+        Assert.DoesNotContain("Microsoft.EntityFrameworkCore.Design", dependencies);
     }
 
+    /// <summary>Web and its UI dependencies must stay outside the persistence layer.</summary>
     [Fact]
-    public void Data_project_references_core()
+    public void Data_does_not_depend_on_the_ui()
     {
-        var dataProject = Path.Combine(FindRepositoryRoot(), "src", "Skillscape.Data", "Skillscape.Data.csproj");
+        var dependencies = GetDataDependencies();
 
-        var projectXml = File.ReadAllText(dataProject);
-
-        Assert.Contains(@"..\Skillscape.Core\Skillscape.Core.csproj", projectXml, StringComparison.Ordinal);
-        Assert.DoesNotContain("Skillscape.Web.csproj", projectXml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skillscape.Web", dependencies);
+        Assert.DoesNotContain("MudBlazor", dependencies);
+        Assert.DoesNotContain(dependencies, name => name.StartsWith("Microsoft.AspNetCore.Components", StringComparison.Ordinal));
     }
 
-    private static string FindRepositoryRoot()
+    private static string[] GetDataDependencies()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Skillscape.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName
-            ?? throw new InvalidOperationException("Could not locate Skillscape.sln above the test output directory.");
+        var context = DependencyContext.Load(typeof(LayerDependencyTests).Assembly);
+        Assert.NotNull(context);
+        var data = Assert.Single(context.RuntimeLibraries, library => library.Name == "Skillscape.Data");
+        return data.Dependencies.Select(dependency => dependency.Name).ToArray();
     }
 }

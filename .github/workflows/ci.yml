@@ -1,0 +1,30 @@
+name: Skillscape CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore and audit all dependencies
+        run: dotnet restore Skillscape.sln
+      - name: Build
+        run: dotnet build Skillscape.sln --configuration Release --no-restore
+      - name: Check formatting
+        run: dotnet format Skillscape.sln --verify-no-changes --no-restore
+      - name: Run tests and fail on empty test suites
+        run: dotnet test Skillscape.sln --configuration Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
