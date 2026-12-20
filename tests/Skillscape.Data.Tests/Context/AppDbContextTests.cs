@@ -1,0 +1,208 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Skillscape.Core.Entities;
+using Skillscape.Core.Enums;
+using Skillscape.Data.Context;
+
+namespace Skillscape.Data.Tests.Context;
+
+/// <summary>Checks the directory model against a fresh SQLite database per test.</summary>
+public sealed class AppDbContextTests : IAsyncLifetime
+{
+    private const int SqliteConstraint = 19;
+    private readonly AppDbContext _db = new(new DbContextOptionsBuilder<AppDbContext>()
+        .UseSqlite("Data Source=:memory:;Foreign Keys=True")
+        .Options);
+
+    /// <summary>Keeps the in-memory database open across reads and writes.</summary>
+    public async Task InitializeAsync()
+    {
+        await _db.Database.OpenConnectionAsync();
+        await _db.Database.EnsureCreatedAsync();
+    }
+
+    /// <summary>Disposes this test's isolated database.</summary>
+    public Task DisposeAsync() => _db.DisposeAsync().AsTask();
+
+    /// <summary>Duplicate member names and separate levels for a shared skill survive a round trip.</summary>
+    [Fact]
+    public async Task Profiles_round_trip_with_their_own_identity_and_shared_skill()
+    {
+        var first = new TeamMember("Member", "Developer", "Accounts");
+        var second = new TeamMember("Member");
+        var skill = new Skill(" Équipe Portal ", SkillCategory.DomainKnowledge, "Sample ERP");
+        var assignment = first.AssignSkill(skill, Proficiency.Beginner);
+        second.AssignSkill(skill, Proficiency.Expert);
+        _db.TeamMembers.AddRange(first, second);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var members = await _db.TeamMembers.Include(m => m.Skills).ThenInclude(link => link.Skill).ToListAsync();
+        var saved = Assert.Single(members, m => m.Id == first.Id);
+        var other = Assert.Single(members, m => m.Id == second.Id);
+        Assert.Equal(saved.Name, other.Name);
+        Assert.Equal(first.Role, saved.Role);
+        Assert.Equal(first.Department, saved.Department);
+        Assert.Null(other.Role);
+        Assert.Null(other.Department);
+        Assert.Equal(first.CreatedAt, saved.CreatedAt);
+        Assert.Equal(first.UpdatedAt, saved.UpdatedAt);
+        var link = Assert.Single(saved.Skills);
+        Assert.Equal(assignment.LastUpdatedAt, link.LastUpdatedAt);
+        Assert.Equal(Proficiency.Beginner, link.Proficiency);
+        Assert.Equal(Proficiency.Expert, Assert.Single(other.Skills).Proficiency);
+        Assert.Same(saved, link.TeamMember);
+        Assert.Equal(skill.Id, link.SkillId);
+        Assert.Equal("équipe portal", link.Skill.Name);
+        Assert.Equal("Équipe Portal", link.Skill.DisplayName);
+        Assert.Equal(SkillCategory.DomainKnowledge, link.Skill.Category);
+        Assert.Equal("Sample ERP", link.Skill.BusinessApplication);
+        Assert.Equal(skill.CreatedAt, link.Skill.CreatedAt);
+        Assert.Equal(2, link.Skill.TeamMembers.Count);
+        Assert.Equal(1, await _db.Skills.CountAsync());
+    }
+
+    /// <summary>Archives cannot leak through join queries or reverse navigation, and history remains intact.</summary>
+    [Fact]
+    public async Task Archiving_hides_members_and_assignments_without_deleting_them()
+    {
+        var active = new TeamMember("Active");
+        var archived = new TeamMember("Archived");
+        var skill = new Skill("SQL", SkillCategory.Technical);
+        active.AssignSkill(skill, Proficiency.Intermediate);
+        archived.AssignSkill(skill, Proficiency.Expert);
+        _db.TeamMembers.AddRange(active, archived);
+        await _db.SaveChangesAsync();
+        archived.Archive();
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        Assert.Equal(active.Id, await _db.TeamMembers.Select(m => m.Id).SingleAsync());
+        Assert.Equal(active.Id, await _db.TeamMemberSkills.Select(link => link.TeamMemberId).SingleAsync());
+        var catalog = await _db.Skills.Include(s => s.TeamMembers).ThenInclude(link => link.TeamMember).SingleAsync();
+        Assert.Equal(active.Id, Assert.Single(catalog.TeamMembers).TeamMember.Id);
+
+        var history = await _db.TeamMembers.IgnoreQueryFilters().AsNoTracking()
+            .Include(m => m.Skills).SingleAsync(m => m.Id == archived.Id);
+        Assert.True(history.IsArchived);
+        Assert.Equal(archived.UpdatedAt, history.UpdatedAt);
+        Assert.Equal(Proficiency.Expert, Assert.Single(history.Skills).Proficiency);
+        Assert.Equal(2, await _db.TeamMemberSkills.IgnoreQueryFilters().CountAsync());
+    }
+
+    /// <summary>A loaded assignment can change level without duplicating a catalog entry or a link.</summary>
+    [Fact]
+    public async Task Updating_proficiency_persists_the_level_and_timestamp()
+    {
+        var member = await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var assignment = await _db.TeamMemberSkills.SingleAsync();
+
+        assignment.UpdateProficiency(Proficiency.Expert);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var saved = await _db.TeamMemberSkills.SingleAsync();
+        Assert.Equal(member.Id, saved.TeamMemberId);
+        Assert.Equal(assignment.SkillId, saved.SkillId);
+        Assert.Equal(Proficiency.Expert, saved.Proficiency);
+        Assert.Equal(assignment.LastUpdatedAt, saved.LastUpdatedAt);
+        Assert.Equal(1, await _db.Skills.CountAsync());
+    }
+
+    /// <summary>The unique lookup index protects concurrent catalog inserts across categories.</summary>
+    [Fact]
+    public async Task Alternate_spellings_cannot_create_another_catalog_entry()
+    {
+        _db.Skills.Add(new Skill("JavaScript", SkillCategory.Technical));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        _db.Skills.Add(new Skill(" javascript ", SkillCategory.DomainKnowledge));
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync());
+
+        var sqlite = Assert.IsType<SqliteException>(error.InnerException);
+        Assert.Equal(SqliteConstraint, sqlite.SqliteErrorCode);
+        Assert.Contains("Skill.Name", sqlite.Message);
+        Assert.Equal("JavaScript", await _db.Skills.Select(s => s.DisplayName).SingleAsync());
+    }
+
+    /// <summary>A second insert must hit the composite key even when bypassing the change tracker.</summary>
+    [Fact]
+    public async Task Duplicate_assignments_are_rejected_by_sqlite()
+    {
+        await InsertAssignmentAsync();
+
+        var error = await Assert.ThrowsAsync<SqliteException>(() =>
+            _db.Database.ExecuteSqlRawAsync("INSERT INTO TeamMemberSkill SELECT * FROM TeamMemberSkill"));
+
+        Assert.Equal(SqliteConstraint, error.SqliteErrorCode);
+        Assert.Contains("TeamMemberSkill.TeamMemberId, TeamMemberSkill.SkillId", error.Message);
+        Assert.Equal(1, await _db.TeamMemberSkills.CountAsync());
+    }
+
+    /// <summary>Archiving does not free the referenced skill for deletion.</summary>
+    [Fact]
+    public async Task A_referenced_skill_cannot_be_deleted_even_after_archiving()
+    {
+        var member = await InsertAssignmentAsync();
+        member.Archive();
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<SqliteException>(() => _db.Skills.ExecuteDeleteAsync());
+
+        Assert.Equal(SqliteConstraint, error.SqliteErrorCode);
+        Assert.Contains("FOREIGN KEY", error.Message);
+        Assert.Equal(1, await _db.TeamMemberSkills.IgnoreQueryFilters().CountAsync());
+    }
+
+    /// <summary>Exercise the physical FK cascade on synthetic data, independently of application archiving.</summary>
+    [Fact]
+    public async Task Physical_member_delete_cascades_only_to_assignments()
+    {
+        await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+
+        Assert.Equal(1, await _db.TeamMembers.ExecuteDeleteAsync());
+
+        Assert.False(await _db.TeamMemberSkills.IgnoreQueryFilters().AnyAsync());
+        Assert.Equal(1, await _db.Skills.CountAsync());
+    }
+
+    /// <summary>SQLite backs up Core validation even for writes that bypass the domain.</summary>
+    [Theory]
+    [InlineData("UPDATE TeamMember SET Name = '   '")]
+    [InlineData("UPDATE TeamMember SET Name = hex(zeroblob(101))")]
+    [InlineData("UPDATE TeamMember SET Role = printf('%201s', 'x')")]
+    [InlineData("UPDATE TeamMember SET Department = printf('%201s', 'x')")]
+    [InlineData("UPDATE TeamMember SET IsArchived = 2")]
+    [InlineData("UPDATE Skill SET DisplayName = ''")]
+    [InlineData("UPDATE Skill SET DisplayName = hex(zeroblob(101))")]
+    [InlineData("UPDATE Skill SET Name = 'UPPER'")]
+    [InlineData("UPDATE Skill SET Name = ' sql '")]
+    [InlineData("UPDATE Skill SET Name = hex(zeroblob(101))")]
+    [InlineData("UPDATE Skill SET BusinessApplication = 'Sample ERP'")]
+    [InlineData("UPDATE Skill SET Category = 2, BusinessApplication = hex(zeroblob(101))")]
+    [InlineData("UPDATE Skill SET Category = 3")]
+    [InlineData("UPDATE TeamMemberSkill SET Proficiency = 0")]
+    [InlineData("UPDATE TeamMemberSkill SET Proficiency = 4")]
+    public async Task Invalid_rows_fail_database_checks(string sql)
+    {
+        await InsertAssignmentAsync();
+
+        var error = await Assert.ThrowsAsync<SqliteException>(() => _db.Database.ExecuteSqlRawAsync(sql));
+
+        Assert.Equal(SqliteConstraint, error.SqliteErrorCode);
+        Assert.Contains("CHECK constraint failed", error.Message);
+    }
+
+    private async Task<TeamMember> InsertAssignmentAsync()
+    {
+        var member = new TeamMember("Member");
+        member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Intermediate);
+        _db.TeamMembers.Add(member);
+        await _db.SaveChangesAsync();
+        return member;
+    }
+}
