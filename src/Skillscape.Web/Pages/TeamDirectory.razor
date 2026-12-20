@@ -23,7 +23,7 @@ else
     </div>
 
     <MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
-        <MudTextField T="string" @bind-Value="_search" @bind-Value:after="FiltersChangedAsync"
+        <MudTextField T="string" @ref="_searchField" @bind-Value="_search" @bind-Value:after="FiltersChangedAsync"
                       Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
                       Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Outlined.Search" aria-label="Search by name or skill"
@@ -120,6 +120,7 @@ else if (_result is { } result)
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
+    private MudTextField<string>? _searchField;
     private ElementReference _resultsHeading;
     private bool _focusResults;
     private DirectoryResult? _result;
@@ -152,12 +153,16 @@ else if (_result is { } result)
         }
     }
 
-    private Task ClearFiltersAsync()
+    private async Task ClearFiltersAsync()
     {
         _search = null;
         _skill = null;
         _category = null;
-        return FiltersChangedAsync();
+        await FiltersChangedAsync();
+        if (_searchField is not null && !MemberId.HasValue)
+        {
+            await _searchField.FocusAsync();
+        }
     }
 
     private Task FiltersChangedAsync()

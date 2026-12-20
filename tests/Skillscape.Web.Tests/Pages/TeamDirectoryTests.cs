@@ -219,6 +219,27 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Empty(page.FindAll("[role=alert]"));
     }
 
+    /// <summary>Leaving the directory cancels the outstanding operation, including the first load.</summary>
+    [Fact]
+    public async Task Leaving_the_directory_cancels_a_pending_read()
+    {
+        CancellationToken received = default;
+        var pending = new TaskCompletionSource<DirectoryResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .Returns((DirectoryQuery _, CancellationToken token) =>
+            {
+                received = token;
+                return pending.Task;
+            });
+        var page = Render<TeamDirectory>();
+        Assert.Contains("Loading", page.Markup);
+        Assert.False(received.IsCancellationRequested);
+
+        await DisposeComponentsAsync();
+        pending.SetCanceled(received);
+        Assert.True(received.IsCancellationRequested);
+    }
+
     /// <summary>Page changes reveal later profiles. New filters always restart on the first page.</summary>
     [Fact]
     public async Task Large_directories_page_without_losing_matches()

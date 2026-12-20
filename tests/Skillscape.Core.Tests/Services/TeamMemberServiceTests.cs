@@ -18,14 +18,16 @@ public sealed class TeamMemberServiceTests
     [Fact]
     public async Task GetActiveMembersAsync_orders_by_name_and_excludes_archives()
     {
-        var first = Member("alex", "Analyst", null, Sql);
-        var second = Member("alex", "Engineer", null);
+        var first = Member("alex", "Analyst", "Finance", Sql);
+        var second = Member("alex", "Engineer", "Delivery");
         var last = Member("Zoe", Payroll);
         var service = Create(last, second, Archived("A"), first);
 
         var members = await service.GetActiveMembersAsync();
 
         Assert.Equal([first.Id, second.Id, last.Id], members.Select(member => member.Id));
+        Assert.Equal(("Analyst", "Finance"), (members[0].Role, members[0].Department));
+        Assert.Equal(("Engineer", "Delivery"), (members[1].Role, members[1].Department));
         Assert.Empty(members[1].Skills);
     }
 
