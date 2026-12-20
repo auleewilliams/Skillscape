@@ -85,6 +85,9 @@ public sealed class HostTests : IDisposable
         Assert.Same(service, first.ServiceProvider.GetRequiredService<TeamMemberService>());
         Assert.NotSame(service, second.ServiceProvider.GetRequiredService<TeamMemberService>());
         Assert.Empty(await service.GetActiveMembersAsync());
+        var skills = first.ServiceProvider.GetRequiredService<SkillService>();
+        Assert.Same(skills, first.ServiceProvider.GetRequiredService<SkillService>());
+        Assert.NotSame(skills, second.ServiceProvider.GetRequiredService<SkillService>());
     }
 
     /// <summary>The host prerenders the root route and enables interactive server rendering.</summary>
@@ -134,11 +137,18 @@ public sealed class HostTests : IDisposable
         var entry = await client.GetStringAsync(card.GetAttribute("href"));
         Assert.Contains("Example One", entry);
         Assert.Contains("Example skill", entry);
+        Assert.Contains($"href=\"/member/{active.Id}/edit\"", entry);
+        var edit = await client.GetStringAsync($"/member/{active.Id}/edit");
+        Assert.Contains("Edit Profile", edit);
+        Assert.Contains("Example One", edit);
+        Assert.Contains("Example skill", edit);
         var missing = await client.GetStringAsync($"/member/{former.Id}");
         Assert.Contains("Member not found", missing);
         Assert.DoesNotContain(former.Name, missing);
+        Assert.DoesNotContain("/edit\"", missing);
         var add = await client.GetStringAsync("/member/new");
         Assert.Contains("Add Team Member", add);
+        Assert.Contains("Add another skill", add);
         Assert.Contains("href=\"/\"", add);
     }
 
@@ -166,6 +176,7 @@ public sealed class HostTests : IDisposable
     [InlineData("/counter")]
     [InlineData("/weather")]
     [InlineData("/member/not-a-guid")]
+    [InlineData("/member/not-a-guid/edit")]
     public async Task Unknown_route_returns_a_not_found_page(string path)
     {
         await using var app = new TestHost(ConnectionString);

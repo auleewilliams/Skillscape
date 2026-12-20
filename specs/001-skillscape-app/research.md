@@ -51,9 +51,10 @@ or the UI.
 Trim the first spelling into `Skill.DisplayName`. Store its invariant lowercase
 form in `Skill.Name` under a unique index. This keeps the [data model](data-model.md)
 and autocomplete queries on one matching key. The earlier shadow-column proposal
-would have duplicated that key. Use the same normalization for future lookups.
-T037 will implement lookup and reuse. T040 will connect the asynchronous
-autocomplete component to that service.
+would have duplicated that key. The [profile workflow](plan.md#self-managed-profiles-t030t045)
+also uses this key to match all form rows in one lookup. Autocomplete limits
+its prefix read to ten choices plus the number of names it may have to
+exclude. Only skills held by active members can appear in suggestions.
 
 ## Archive visibility
 

@@ -26,8 +26,10 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     public TeamDirectoryTests()
     {
         Services.AddMudServices();
+        Services.AddSingleton<DirectoryUpdates>();
         Services.AddScoped<TeamMemberService>();
         Services.AddSingleton(_reader.Object);
+        Services.AddSingleton(Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
         JSInterop.Mode = JSRuntimeMode.Loose;
         Render<MudPopoverProvider>();
     }

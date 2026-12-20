@@ -1,0 +1,92 @@
+<div class="skill-entry" role="group" aria-label="@($"Skill {Number}")">
+    @if (Draft.IsExisting)
+    {
+        <div class="assigned-skill">
+            <MudChip T="string" Class="@ChipClass" Ripple="false">
+                <span class="skill-label">@Draft.Name</span>
+                @if (Draft.BusinessApplication is { } application)
+                {
+                    <span class="skill-application">(@application)</span>
+                }
+            </MudChip>
+        </div>
+        <span class="assigned-category">@(Draft.Category == SkillCategory.Technical ? "Technical" : "Domain Knowledge")</span>
+    }
+    else
+    {
+        <div class="skill-name">
+            <SkillAutocomplete @ref="_name" @bind-Value="Draft.Name" @bind-Value:after="ClearError" Selected="SelectSkill"
+                               ExcludedNames="ExcludedNames" Error="@Draft.Error" Disabled="Disabled" />
+        </div>
+        <MudSelect T="SkillCategory" Label="Category" aria-label="Category" Variant="Variant.Outlined" Margin="Margin.Dense"
+                   Error="@(!Enum.IsDefined(Draft.Category))" ErrorText="Choose a category."
+                   @bind-Value="Draft.Category" @bind-Value:after="CategoryChanged" Disabled="Disabled">
+            <MudSelectItem Value="SkillCategory.Technical">Technical</MudSelectItem>
+            <MudSelectItem Value="SkillCategory.DomainKnowledge">Domain Knowledge</MudSelectItem>
+        </MudSelect>
+    }
+
+    <ProficiencySelect @ref="_level" @bind-Value="Draft.Proficiency" Disabled="Disabled" />
+    <MudIconButton Icon="@Icons.Material.Outlined.Close" Class="remove-skill" Disabled="Disabled"
+                   aria-label="@RemoveLabel" title="@RemoveLabel" OnClick="Remove" />
+    @if (!Draft.IsExisting && Draft.Category == SkillCategory.DomainKnowledge)
+    {
+        <MudTextField T="string" Label="Business application (optional)" aria-label="Business application"
+                      Immediate MaxLength="@ProfileText.MaxLength" Class="business-application" Disabled="Disabled"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="Draft.BusinessApplication" />
+    }
+</div>
+
+@code {
+    private SkillAutocomplete _name = null!;
+    private ProficiencySelect _level = null!;
+
+    /// <summary>Local values for one proposed assignment.</summary>
+    [Parameter, EditorRequired]
+    public required SkillDraft Draft { get; set; }
+
+    /// <summary>Position used to label unnamed rows for assistive technology.</summary>
+    [Parameter]
+    public int Number { get; set; }
+
+    /// <summary>Names already entered elsewhere in the form.</summary>
+    [Parameter]
+    public IEnumerable<string> ExcludedNames { get; set; } = [];
+
+    /// <summary>Removes this draft from the form without saving it.</summary>
+    [Parameter]
+    public EventCallback Remove { get; set; }
+
+    /// <summary>Prevents changes during submission.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private string RemoveLabel => string.IsNullOrWhiteSpace(Draft.Name) ? $"Remove skill {Number}" : $"Remove {Draft.Name.Trim()}";
+    private string ChipClass => Draft.Category == SkillCategory.Technical ? "skill-chip skill-technical" : "skill-chip skill-domain";
+
+    private void ClearError() => Draft.Error = null;
+
+    private void SelectSkill(Skill skill)
+    {
+        Draft.Select(skill);
+        Draft.FocusRequested = true;
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Draft.FocusRequested)
+        {
+            Draft.FocusRequested = false;
+            await (Draft.IsExisting ? _level.FocusAsync() : _name.FocusAsync());
+        }
+    }
+
+    private void CategoryChanged()
+    {
+        if (Draft.Category == SkillCategory.Technical)
+        {
+            Draft.BusinessApplication = null;
+        }
+    }
+}

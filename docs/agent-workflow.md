@@ -36,10 +36,12 @@ dotnet sln Skillscape.sln list
 The solution contains Core, Data and Web with matching test projects. The
 [team directory](../specs/001-skillscape-app/plan.md#team-directory-t018t029)
 has tests for matching and ranking, SQLite visibility and concurrency, host
-routing and component interaction. Use the [sample directory](../specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
-for a local walkthrough. Put routable components in `src/Skillscape.Web/Pages/`.
-When replacing the US1 entry or registration notice, remove the corresponding
-route from `TeamDirectory.razor` or `Registration.razor` to avoid duplicate routes.
+routing and component interaction. The [profile workflow](../specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile)
+also covers registration, skill suggestions and editing. Tests exercise
+rollback, concurrent saves, archive protection and stale forms against
+isolated SQLite files. Put routable components in `src/Skillscape.Web/Pages/`.
+When T050 replaces the directory entry, remove the member route from
+`TeamDirectory.razor` and preserve its Edit Profile link.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,

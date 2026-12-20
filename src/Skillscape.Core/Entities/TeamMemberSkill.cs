@@ -44,8 +44,8 @@ public sealed class TeamMemberSkill
 
         if (Proficiency != proficiency)
         {
+            LastUpdatedAt = TeamMember?.RecordChange() ?? DateTimeOffset.UtcNow;
             Proficiency = proficiency;
-            LastUpdatedAt = DateTimeOffset.UtcNow;
         }
     }
 }

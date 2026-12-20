@@ -1,15 +1,22 @@
 @page "/"
 @page "/member/{MemberId:guid}"
-@using Skillscape.Core.Entities
 @implements IDisposable
 @inject TeamMemberService Members
+@inject DirectoryUpdates Updates
 
 <PageTitle>@(MemberId.HasValue ? "Team member" : "Team directory") | Skillscape</PageTitle>
 
 @if (MemberId.HasValue)
 {
     <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
-    <h1>Team member</h1>
+    <div class="directory-heading member-entry-heading">
+        <h1>Team member</h1>
+        @if (!_loading && !_failed && _result?.Members.Count == 1)
+        {
+            <MudButton Href="@($"/member/{MemberId}/edit")" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                       StartIcon="@Icons.Material.Outlined.Edit">Edit Profile</MudButton>
+        }
+    </div>
 }
 else
 {
@@ -130,6 +137,7 @@ else if (_result is { } result)
     private int _page = 1;
     private bool _loading;
     private bool _failed;
+    private bool _disposed;
 
     /// <summary>When following a card link, show only this active directory entry.</summary>
     [Parameter]
@@ -143,6 +151,11 @@ else if (_result is { } result)
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            Updates.ProfileSaved += ProfileSaved;
+        }
+
         if (_focusResults && !_loading)
         {
             _focusResults = false;
@@ -152,6 +165,22 @@ else if (_result is { } result)
             }
         }
     }
+
+    private void ProfileSaved(Guid id) => _ = InvokeAsync(async () =>
+    {
+        // Let the saving circuit continue before this viewer reads from SQLite.
+        await Task.Yield();
+        if (_disposed || (MemberId.HasValue && MemberId != id))
+        {
+            return;
+        }
+
+        await LoadAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
 
     private async Task ClearFiltersAsync()
     {
@@ -219,5 +248,10 @@ else if (_result is { } result)
     }
 
     /// <inheritdoc />
-    public void Dispose() => _pending?.Cancel();
+    public void Dispose()
+    {
+        _disposed = true;
+        Updates.ProfileSaved -= ProfileSaved;
+        _pending?.Cancel();
+    }
 }

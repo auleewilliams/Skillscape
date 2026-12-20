@@ -42,7 +42,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
         var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_db.Database.GetDbConnection()).Options);
-        var service = new TeamMemberService(new TeamDirectoryReader(factory));
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
 
         var result = await service.GetActiveMembersAsync();
 
@@ -84,7 +84,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
         var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_db.Database.GetDbConnection()).Options);
-        var service = new TeamMemberService(new TeamDirectoryReader(factory));
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
 
         var second = await service.BrowseAsync("sq", SkillCategory.Technical, page: 2, pageSize: 1);
         Assert.Equal(3, second.ActiveCount);
@@ -116,7 +116,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
             };
             var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
                 .UseSqlite(connection.ToString()).Options);
-            var service = new TeamMemberService(new TeamDirectoryReader(factory));
+            var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
             await using var writer = factory.CreateDbContext();
             await writer.Database.MigrateAsync();
             var member = new TeamMember("Example");

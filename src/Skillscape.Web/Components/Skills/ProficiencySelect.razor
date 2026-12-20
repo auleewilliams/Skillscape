@@ -1,0 +1,26 @@
+<MudSelect @ref="_input" T="Proficiency" Label="Proficiency" aria-label="Proficiency" Variant="Variant.Outlined" Margin="Margin.Dense"
+           Error="@(!Enum.IsDefined(Value))" ErrorText="Choose a proficiency level."
+           Value="Value" ValueChanged="ValueChanged" Disabled="Disabled">
+    @foreach (var level in Enum.GetValues<Proficiency>())
+    {
+        <MudSelectItem Value="level">@level</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    private MudSelect<Proficiency> _input = null!;
+
+    /// <summary>The skill level currently declared by the member.</summary>
+    [Parameter]
+    public Proficiency Value { get; set; }
+
+    /// <summary>Reports a newly chosen proficiency.</summary>
+    [Parameter]
+    public EventCallback<Proficiency> ValueChanged { get; set; }
+
+    /// <summary>Prevents changes during submission.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    internal ValueTask FocusAsync() => _input.FocusAsync();
+}

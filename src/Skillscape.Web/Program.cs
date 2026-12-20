@@ -6,13 +6,18 @@ using Skillscape.Core.Services;
 using Skillscape.Data.Context;
 using Skillscape.Data.Repositories;
 using Skillscape.Web.Components;
+using Skillscape.Web.Components.Directory;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddMudServices();
+builder.Services.AddSingleton<DirectoryUpdates>();
 builder.Services.AddScoped<ITeamDirectoryReader, TeamDirectoryReader>();
+builder.Services.AddScoped<IMemberProfileStore, MemberProfileStore>();
+builder.Services.AddScoped<ISkillCatalog, SkillCatalog>();
 builder.Services.AddScoped<TeamMemberService>();
+builder.Services.AddScoped<SkillService>();
 builder.Services.AddDbContextFactory<AppDbContext>((services, options) =>
 {
     var setting = services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection");
