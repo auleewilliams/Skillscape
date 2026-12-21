@@ -168,22 +168,30 @@ usable. Hosted CI and author review remain required before merge.
 
 ## Phase 6: User Story 4 — Find Who Knows a Specific Skill (Priority: P4)
 
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7) follows
+the [expert finder design](plan.md#expert-finder-t051t055) and
+[directory contract](contracts/ui-routes.md#get-).
+
 **Goal**: A visitor can search by skill name from the team directory and see all members who have that skill, ordered by proficiency (Expert first).
 
-**Independent Test**: Enter a skill name in the search field on `/`; verify results show only members with that skill; verify results are ordered Expert → Intermediate → Beginner; verify "no results" message shown for unknown skill.
+**Independent Test**: Type a skill name on `/` and choose its suggestion. Verify that only members with that skill appear, ordered Expert → Intermediate → Beginner. Verify the no-results message for an unknown skill.
 
 ### Tests for User Story 4 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T051 [P] [US4] Write unit tests for `SkillService.FindMembersBySkillAsync` (returns members with matching skill, ordered by Proficiency descending, excludes archived) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
-- [ ] T052 [P] [US4] Write integration test confirming proficiency ordering in SQLite query in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
-- [ ] T053 [P] [US4] Write bUnit component test for skill-search mode in `TeamDirectory.razor`: results ordered correctly, no-results message shown in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
+- [x] T051 [P] [US4] Write unit tests for `SkillService.FindMembersBySkillAsync` (returns members with matching skill, ordered by Proficiency descending, excludes archived) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
+- [x] T052 [P] [US4] Write integration test confirming proficiency ordering in SQLite query in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
+- [x] T053 [P] [US4] Write bUnit component test for skill-search mode in `TeamDirectory.razor`: results ordered correctly, no-results message shown in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
 
 ### Implementation for User Story 4
 
-- [ ] T054 [US4] Add `FindMembersBySkillAsync(string skillName)` to `src/Skillscape.Core/Services/SkillService.cs`: normalise input, query `TeamMemberSkill` joined to `Skill` by normalised name, order by `Proficiency` descending, exclude archived members; add XML doc comments
-- [ ] T055 [US4] Add skill-search mode to `TeamDirectory.razor`: when search input matches an exact skill name (detected by selecting from autocomplete suggestions), switch to skill-search results showing member cards with proficiency label, ordered Expert → Intermediate → Beginner; "no results" message when skill has no members
+- [x] T054 [US4] Add `FindMembersBySkillAsync(string skillName)` to `src/Skillscape.Core/Services/SkillService.cs`: normalise input, query `TeamMemberSkill` joined to `Skill` by normalised name, order by `Proficiency` descending, exclude archived members; add XML doc comments
+- [x] T055 [US4] Add skill-search mode to `TeamDirectory.razor`: when search input matches an exact skill name (detected by selecting from autocomplete suggestions), switch to skill-search results showing member cards with proficiency label, ordered Expert → Intermediate → Beginner; "no results" message when skill has no members
 
-**Checkpoint**: All four user stories independently functional
+**Local checkpoint** — The [expert finder walkthrough](quickstart.md#find-who-knows-a-skill)
+covers exact selection, proficiency ordering, combined filters and no results.
+Tests also cover archive visibility, paging and changes to the last assignment.
+All four stories were checked locally. Hosted CI and author review remain
+required before merge.
 
 ---
 

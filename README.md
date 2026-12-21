@@ -3,9 +3,10 @@
 Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
-Browse active teammates, search by name or skill, and filter by category or a
-specific skill. Skill matches rank Expert first. Open a card to see the
-member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
+Browse active teammates, search by name or skill, and filter by category.
+Choose a suggested skill to [find everyone who knows it](specs/001-skillscape-app/quickstart.md#find-who-knows-a-skill).
+Results list experts first and highlight the matching proficiency on each card.
+Open a card to see the member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
 Skills are grouped under **Technical** and **Domain Knowledge**. Each skill
 shows a proficiency level and any associated business application.
 **Back to directory** restores your filters and page.

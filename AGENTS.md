@@ -5,12 +5,14 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-Phases 1–5 (T001–T050) provide the solution, CI workflow, domain model,
+Phases 1–6 (T001–T055) provide the solution, CI workflow, domain model,
 SQLite persistence, the MudBlazor directory at `/` and member profiles.
+Typing searches names and skills. Selecting a skill suggestion filters
+the directory to active holders and ranks them by proficiency.
 The Web host migrates its configured file at startup. Registration at
 `/member/new` and editing at `/member/{id}/edit` share a form. Saving opens
 the full profile at `/member/{id}`, which shows all skill groups regardless
-of directory filters. The expert finder and archive action are later work.
+of directory filters. The archive action is later work.
 Check the actual tree at the start of each task.
 
 The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,

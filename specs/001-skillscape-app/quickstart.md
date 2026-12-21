@@ -101,11 +101,31 @@ scratch="$(mktemp -d)" &&
    including two named Casey Example with different roles. Sam Example
    has no skills. Archived Example and the Legacy system skill stay hidden.
 2. Type `sQl`. After a 300 ms pause, three people appear with Zoë Example
-   first. Select **Domain Knowledge** to see the no-results state.
+   first. Press Escape to dismiss suggestions, then select **Domain Knowledge**
+   to see the no-results state.
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
 4. Clear the filters. Keep the host running for the profile walkthroughs
    or stop it with Ctrl+C.
+
+## Find who knows a skill
+
+Use the [sample directory](#try-the-sample-directory) to check
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7).
+
+1. Type `sq` in **Search by name or skill**. Choose **SQL** with Enter
+   or click the suggestion. The skill moves into the selector and the
+   search field clears.
+2. Check the highlighted SQL levels in order. Zoë Example is Expert,
+   Casey Example is Intermediate and Alex Example is Beginner.
+3. Type `cas` to narrow the SQL results to Casey. Clear just the text
+   field to see all three again. Select **Domain Knowledge** to see
+   the no-results message for SQL.
+4. Choose **Clear filters**, type `pay` and select **Payroll**.
+   The payroll manager appears first. Open the analyst's card to see
+   both Payroll and SQL. **Back to directory** restores the Payroll search.
+5. Clear the filters and type `Unknown skill`. Check for **No members
+   match your search**, then clear the filters again.
 
 ## View a member profile
 
