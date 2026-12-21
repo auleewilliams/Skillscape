@@ -1,0 +1,27 @@
+@using System.Globalization
+
+<MudAvatar Class="@AvatarClass" aria-hidden="true">@Initials</MudAvatar>
+
+@code {
+    private static readonly string[] AvatarColors = ["mint", "lilac", "apricot", "sky"];
+
+    /// <summary>Stable identity used to keep the same colour on the card and profile.</summary>
+    [Parameter, EditorRequired]
+    public Guid MemberId { get; set; }
+
+    /// <summary>Display name used for the first and last initials.</summary>
+    [Parameter, EditorRequired]
+    public required string Name { get; set; }
+
+    private string AvatarClass => $"member-avatar avatar-{AvatarColors[MemberId.ToByteArray()[0] % AvatarColors.Length]}";
+
+    private string Initials
+    {
+        get
+        {
+            var parts = Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var first = StringInfo.GetNextTextElement(parts[0]);
+            return (parts.Length == 1 ? first : first + StringInfo.GetNextTextElement(parts[^1])).ToUpperInvariant();
+        }
+    }
+}

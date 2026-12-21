@@ -218,10 +218,6 @@ main .mud-button {
     font-weight: 600;
 }
 
-main > .member-card, .member-entry-heading {
-    max-width: 40rem;
-}
-
 .member-card {
     height: 100%;
 }
@@ -240,7 +236,7 @@ main > .member-card, .member-entry-heading {
     text-decoration: none;
 }
 
-.member-identity[href]::after {
+.member-identity::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -248,7 +244,7 @@ main > .member-card, .member-entry-heading {
     border-radius: 1rem;
 }
 
-.member-identity[href]:hover::after {
+.member-identity:hover::after {
     box-shadow: 0 0 0 1px var(--accent), 0 3px 12px #173f4f12;
 }
 
@@ -264,6 +260,9 @@ main > .member-card, .member-entry-heading {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+}
+
+.member-card .member-heading {
     padding-bottom: 1rem;
     border-bottom: 1px solid #e5ecef;
 }
@@ -417,10 +416,43 @@ a {
     }
 }
 
-/* Registration and profile editing share the same fields and actions. */
-.profile-form {
+/* Profile pages share the same spacing and section headings. */
+.profile-heading .member-heading {
+    min-width: 0;
+    gap: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.profile-heading .member-avatar {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 1.5rem;
+}
+
+.profile-heading .member-details {
+    font-size: 1rem;
+}
+
+.profile-groups, .profile-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
+}
+
+.profile-skills h2 {
+    margin-bottom: 1rem;
+}
+
+.profile-skills .mud-grid-item {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.profile-skills .skill-level {
+    font-size: 0.875rem;
+}
+
+.profile-form {
     margin-top: 1.5rem;
     --mud-palette-lines-inputs: #778c96;
 }
@@ -498,7 +530,7 @@ a {
     overflow-wrap: anywhere;
 }
 
-.assigned-skill .skill-chip {
+.profile-skills .skill-chip, .assigned-skill .skill-chip {
     font-size: 0.9375rem;
     padding: 0.45rem 0.75rem;
 }

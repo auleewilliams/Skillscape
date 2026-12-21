@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor;
@@ -8,6 +9,7 @@ using Skillscape.Core.Enums;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 using Skillscape.Core.Services;
+using Skillscape.Web.Components;
 using Skillscape.Web.Components.Directory;
 using Skillscape.Web.Components.Skills;
 using Skillscape.Web.Pages;
@@ -28,6 +30,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     {
         Services.AddMudServices();
         Services.AddSingleton<DirectoryUpdates>();
+        Services.AddScoped<DirectoryState>();
         Services.AddScoped<TeamMemberService>();
         Services.AddSingleton(_reader.Object);
         Services.AddSingleton(Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
@@ -71,23 +74,37 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>Returning from a card preserves the current page and criteria in the live directory.</summary>
     [Fact]
-    public async Task Entry_shows_all_skills_without_losing_the_directory_page()
+    public async Task Opening_a_full_profile_and_returning_preserves_the_directory_page_and_filters()
     {
         var members = Enumerable.Range(1, 13).Select(n => Member($"Member {n:D2}", Sql, Payroll)).ToArray();
-        var page = Show(members);
+        _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DirectoryQuery query, CancellationToken _) => Execute(query, members));
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var profiles = Mock.Get(Services.GetRequiredService<IMemberProfileStore>());
+        var selected = members[^1];
+        profiles.Setup(p => p.FindAsync(selected.Id, It.IsAny<CancellationToken>())).ReturnsAsync(selected);
+        var page = Render<Routes>();
+        page.Find("input[aria-label='Search by name or skill']").Input("Member");
+        page.WaitForAssertion(() => Assert.NotNull(page.Find(".clear-filters")), TimeSpan.FromSeconds(3));
         page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
+        await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
         var pagination = page.FindComponent<MudPagination>();
         await page.InvokeAsync(() => pagination.Instance.SelectedChanged.InvokeAsync(2));
         Assert.Contains("Member 13", Assert.Single(page.FindComponents<MemberCard>()).Markup);
 
-        page.Render(parameters => parameters.Add(p => p.MemberId, members[^1].Id));
-        Assert.Equal(2, page.FindComponents<SkillChip>().Count);
-        Assert.Empty(page.FindAll(".member-card a[href]"));
-        Assert.NotNull(page.Find("a[href='/']"));
+        var profile = page.Find("main .member-card a").GetAttribute("href");
+        await page.InvokeAsync(() => navigation.NavigateTo(profile!));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindComponents<SkillChip>().Count));
+        Assert.Empty(page.FindComponents<MemberCard>());
+        Assert.Empty(page.FindComponents<TeamDirectory>());
 
-        page.Render(parameters => parameters.Add(p => p.MemberId, null));
-        Assert.Contains("Member 13", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        var back = page.Find("main a[href='/']").GetAttribute("href");
+        await page.InvokeAsync(() => navigation.NavigateTo(back!));
+        page.WaitForAssertion(() => Assert.Contains("Member 13", Assert.Single(page.FindComponents<MemberCard>()).Markup));
         Assert.Contains("SQL", Assert.Single(page.FindComponents<SkillChip>()).Markup);
+        Assert.Equal("Member", page.Find("input[aria-label='Search by name or skill']").GetAttribute("value"));
+        Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
+        Assert.Equal(SkillCategory.Technical, page.FindComponent<CategoryFilter>().Instance.Value);
     }
 
     /// <summary>A large card remains scannable and expands in place, with searched skills visible up front.</summary>
@@ -109,9 +126,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("Skill 8"));
         Assert.Contains("Skill 8", page.FindComponents<SkillChip>()[0].Markup);
         Assert.Contains("Payroll", page.FindComponents<SkillChip>()[^1].Markup);
-        page.Render(parameters => parameters.Add(p => p.MemberId, member.Id));
-        Assert.Equal(9, page.FindComponents<SkillChip>().Count);
-        Assert.Empty(page.FindAll(".member-card button"));
+        Assert.NotNull(page.Find($"a[href='/member/{member.Id}']"));
     }
 
     /// <summary>The real input debounces consecutive edits and the latest query controls the cards.</summary>

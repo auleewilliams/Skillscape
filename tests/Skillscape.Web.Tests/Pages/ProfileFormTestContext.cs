@@ -40,6 +40,7 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
 
         Services.AddMudServices();
         Services.AddSingleton<DirectoryUpdates>();
+        Services.AddScoped<DirectoryState>();
         Services.AddSingleton(Profiles.Object);
         Services.AddSingleton(Catalog.Object);
         Services.AddSingleton(Reader.Object);

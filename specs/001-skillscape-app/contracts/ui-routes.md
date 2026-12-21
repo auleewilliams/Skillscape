@@ -71,9 +71,6 @@ using their role, department and unique profile link.
 - → `/member/{id}` (click any member)
 - → `/member/new` (Add Team Member button)
 
-The current directory entry includes the Edit Profile link. T050 will replace
-the entry with the dedicated profile page.
-
 **Empty / Error States:**
 | Condition | Display |
 |---|---|
@@ -130,13 +127,17 @@ Read-only view of a single team member's full skill profile.
 - `{id}` — `Guid` primary key of the `TeamMember` record (see [data model](../data-model.md)); constrained as `{id:guid}`
 
 **Data Required:**
-- `TeamMember` record matching `id`
-- All associated `Skill` records for that member
+- Active `TeamMember` matching `id`, including name and any role and department
+- All assignments with their `Skill` records, independent of directory filters
 
 **Key Interactions:**
 - "Edit Profile" button — navigates to `/member/{id}/edit`
-- Skill chips / tags are display-only
-- Back link — returns to Team Directory
+- Show Technical followed by Domain Knowledge. Omit empty categories.
+  List all skills alphabetically within each section, with the original
+  display name, optional business application and proficiency on each
+  read-only chip.
+- Refresh the open profile after a save for this member on the same host.
+- Back link — return to the directory with its filters and page in the same circuit.
 
 **Navigation:**
 - → `/member/{id}/edit` (Edit Profile button)
@@ -145,7 +146,8 @@ Read-only view of a single team member's full skill profile.
 **Empty / Error States:**
 | Condition | Display |
 |---|---|
-| `id` not found | "Member not found" message with a link back to Team Directory |
+| Loading | Announce the pending read without showing a previous member's details |
+| `id` not found or archived | "Member not found" message with a link back to Team Directory and no edit action |
 | Member has no skills | Empty skills section with a prompt linking to the edit page |
 | Data load error | Inline error alert with a retry action |
 

@@ -4,13 +4,15 @@ Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
 Browse active teammates, search by name or skill, and filter by category or a
-specific skill. Skill matches rank Expert first.
+specific skill. Skill matches rank Expert first. Open a card to see the
+member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
+Skills are grouped under **Technical** and **Domain Knowledge**. Each skill
+shows a proficiency level and any associated business application.
+**Back to directory** restores your filters and page.
 
-[Milestone 04](https://github.com/auleewilliams/Skillscape/milestone/5) adds
-registration and profile editing. Choose **Add Team Member** to register or
-open a member card and choose **Edit Profile**. Select a suggested skill or
-enter a new one, set proficiency and save. Open directories update
-automatically and keep their filters.
+Choose **Add Team Member** to register or **Edit Profile** on a member's
+profile to make changes. Select a suggested skill or enter a new one, set
+proficiency and save. Open directories and profiles update automatically.
 
 ## Get started
 
@@ -28,7 +30,7 @@ Open [https://localhost:7206](https://localhost:7206) to see the directory.
 The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
 A new database is empty. To try the filters and member cards, follow the
 [sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
-and [profile walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
+and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
 database overrides, EF tooling, dependency audits and coverage.
 Keep the app on localhost and use synthetic data only while the

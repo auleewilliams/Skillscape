@@ -42,12 +42,16 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         return names.Contains(trimmed, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Loads the complete active profile and the version used to detect concurrent edits.</summary>
-    public async Task<TeamMember?> GetMemberForEditAsync(Guid memberId, CancellationToken cancellationToken = default)
+    /// <summary>Loads an active member with every assignment and its skill, or null for an unknown or archived ID.</summary>
+    public async Task<TeamMember?> GetMemberProfileAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var member = await profiles.FindAsync(memberId, cancellationToken);
+        var member = await profiles.FindAsync(id, cancellationToken);
         return member is { IsArchived: false } ? member : null;
     }
+
+    /// <summary>Loads the complete active profile and the version used to detect concurrent edits.</summary>
+    public Task<TeamMember?> GetMemberForEditAsync(Guid memberId, CancellationToken cancellationToken = default)
+        => GetMemberProfileAsync(memberId, cancellationToken);
 
     /// <summary>Creates a member with all initial assignments or saves nothing if any row is invalid.</summary>
     public Task<TeamMember> AddMemberAsync(string name, string? role = null, string? department = null,
