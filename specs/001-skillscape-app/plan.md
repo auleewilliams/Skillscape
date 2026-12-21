@@ -108,10 +108,28 @@ decision remains open.
 - After a form commits, notify open directory views on the same Blazor host
   with the member ID. Each view reads its own filtered page again. Unsubscribe
   on disposal. Editors keep their drafts until an explicit reload.
-- Keep the current directory entry as the destination after Save and add
-  its Edit Profile link now so the workflow is reachable. T050 still owns
-  the dedicated profile page. For an unavailable edit target, follow T044
-  and return to the directory with a "Member not found" notice.
+- Save opens the member's profile. For an unavailable edit target, follow
+  T044 and return to the directory with a "Member not found" notice.
+
+## Member profiles (T046–T050)
+
+[Milestone 05](https://github.com/auleewilliams/Skillscape/milestone/6) implements
+[US3](spec.md#user-story-3---view-individual-team-member-profile-priority-p3)
+and FR-008 on `t3/implement-milestone-5`. Follow the
+[profile route contract](contracts/ui-routes.md#get-memberid) and the
+[local data restrictions](#constitution-check).
+
+- Use the same single-member read for viewing and editing. The existing
+  profile store loads the active member, assignments and catalog entries
+  together. Unknown and archived IDs have the same unavailable state.
+- T048 returns a `TeamMember`. For T046, group its loaded assignments by
+  category and sort each group by normalized skill name. Keep the original
+  spelling, proficiency and optional application visible on every chip.
+  The [data model](data-model.md) has no separate expertise notes field.
+- The profile owns the member route. Keep the directory's filters and
+  page in the viewer's Blazor circuit when they open a profile and return.
+  Load the complete profile independently of those filters. Refresh open
+  views when that member is saved, leaving edit drafts alone.
 
 ## Project Structure
 
@@ -147,7 +165,7 @@ src/
     +-- Components/
     |   +-- Layout/
     |   +-- Directory/
-    |   +-- Profile/             # Shared registration and edit form
+    |   +-- Profile/             # Profile reading, skill sections and shared form
     |   +-- Skills/
     +-- Pages/                   # Routable pages, including TeamDirectory at /
     +-- Program.cs

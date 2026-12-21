@@ -1,0 +1,24 @@
+@if (Loading)
+{
+    <div class="directory-loading" role="status">
+        <MudProgressCircular Indeterminate Size="Size.Small" Color="Color.Primary" aria-hidden="true" />
+        Loading profile…
+    </div>
+}
+else
+{
+    <MudAlert Severity="Severity.Error" role="alert">
+        We couldn’t load this profile. Please try again.
+        <MudButton Color="Color.Inherit" OnClick="Retry">Retry</MudButton>
+    </MudAlert>
+}
+
+@code {
+    /// <summary>Show progress while reading, or recovery actions after a failed read.</summary>
+    [Parameter, EditorRequired]
+    public bool Loading { get; set; }
+
+    /// <summary>Request a fresh read of the current member.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback Retry { get; set; }
+}

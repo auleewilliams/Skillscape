@@ -12,6 +12,7 @@ using Skillscape.Core.Enums;
 using Skillscape.Core.Services;
 using Skillscape.Data.Context;
 using Skillscape.Web.Components;
+using Skillscape.Web.Components.Directory;
 
 namespace Skillscape.Web.Tests;
 
@@ -90,6 +91,23 @@ public sealed class HostTests : IDisposable
         Assert.NotSame(skills, second.ServiceProvider.GetRequiredService<SkillService>());
     }
 
+    /// <summary>Remember filters on the return trip without sharing a search with other viewers.</summary>
+    [Fact]
+    public async Task Directory_controls_are_scoped_to_one_viewer()
+    {
+        await using var app = new TestHost(ConnectionString);
+        await using var first = app.Services.CreateAsyncScope();
+        await using var second = app.Services.CreateAsyncScope();
+        var controls = first.ServiceProvider.GetRequiredService<DirectoryState>();
+        controls.Search = "Example";
+        controls.Page = 2;
+
+        Assert.Same(controls, first.ServiceProvider.GetRequiredService<DirectoryState>());
+        var other = second.ServiceProvider.GetRequiredService<DirectoryState>();
+        Assert.Null(other.Search);
+        Assert.Equal(1, other.Page);
+    }
+
     /// <summary>The host prerenders the root route and enables interactive server rendering.</summary>
     [Fact]
     public async Task Directory_bootstraps_interactive_server_components()
@@ -119,7 +137,9 @@ public sealed class HostTests : IDisposable
         var factory = app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
         var active = new TeamMember("Example One", "Analyst", "Delivery");
         active.AssignSkill(new Skill("Example skill", SkillCategory.Technical), Proficiency.Expert);
+        active.AssignSkill(new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP"), Proficiency.Beginner);
         var former = new TeamMember("Former teammate");
+        former.AssignSkill(new Skill("Retired system", SkillCategory.DomainKnowledge), Proficiency.Intermediate);
         former.Archive();
         await using (var db = await factory.CreateDbContextAsync())
         {
@@ -134,17 +154,21 @@ public sealed class HostTests : IDisposable
         Assert.Contains("Example skill", document.Body.TextContent);
         Assert.DoesNotContain(former.Name, document.Body.TextContent);
 
-        var entry = await client.GetStringAsync(card.GetAttribute("href"));
-        Assert.Contains("Example One", entry);
-        Assert.Contains("Example skill", entry);
-        Assert.Contains($"href=\"/member/{active.Id}/edit\"", entry);
-        var edit = await client.GetStringAsync($"/member/{active.Id}/edit");
+        var profile = await new HtmlParser().ParseDocumentAsync(await client.GetStringAsync(card.GetAttribute("href")));
+        Assert.Equal(active.Name, Assert.Single(profile.QuerySelectorAll("main h1")).TextContent);
+        Assert.Equal(["Technical", "Domain Knowledge"], profile.QuerySelectorAll("main h2").Select(h => h.TextContent.Trim()));
+        Assert.Contains("Example skill", profile.Body!.TextContent);
+        Assert.Contains("Payroll (Example ERP)", profile.Body.TextContent);
+        Assert.NotNull(profile.QuerySelector("main a[href='/']"));
+        var editLink = Assert.Single(profile.QuerySelectorAll($"main a[href='/member/{active.Id}/edit']"));
+        var edit = await client.GetStringAsync(editLink.GetAttribute("href"));
         Assert.Contains("Edit Profile", edit);
         Assert.Contains("Example One", edit);
         Assert.Contains("Example skill", edit);
         var missing = await client.GetStringAsync($"/member/{former.Id}");
         Assert.Contains("Member not found", missing);
         Assert.DoesNotContain(former.Name, missing);
+        Assert.DoesNotContain("Retired system", missing);
         Assert.DoesNotContain("/edit\"", missing);
         var add = await client.GetStringAsync("/member/new");
         Assert.Contains("Add Team Member", add);

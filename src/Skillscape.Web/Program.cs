@@ -13,6 +13,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddMudServices();
 builder.Services.AddSingleton<DirectoryUpdates>();
+builder.Services.AddScoped<DirectoryState>();
 builder.Services.AddScoped<ITeamDirectoryReader, TeamDirectoryReader>();
 builder.Services.AddScoped<IMemberProfileStore, MemberProfileStore>();
 builder.Services.AddScoped<ISkillCatalog, SkillCatalog>();

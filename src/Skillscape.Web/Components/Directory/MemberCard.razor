@@ -1,20 +1,15 @@
-@using System.Globalization
-
 <MudPaper Class="member-card" Elevation="0" Outlined>
     <div class="member-content">
         <div class="member-heading">
-            <MudAvatar Class="@AvatarClass" aria-hidden="true">@Initials</MudAvatar>
-            <a class="member-identity" href="@(LinkToEntry ? $"/member/{Member.Id}" : null)">
+            <MemberAvatar MemberId="Member.Id" Name="@Member.Name" />
+            <a class="member-identity" href="@($"/member/{Member.Id}")">
                 <MudText Typo="Typo.h6" HtmlTag="h2">@Member.Name</MudText>
                 @if (Member.Role is not null || Member.Department is not null)
                 {
                     <p class="member-details">@string.Join(" · ", new[] { Member.Role, Member.Department }.OfType<string>())</p>
                 }
             </a>
-            @if (LinkToEntry)
-            {
-                <MudIcon Icon="@Icons.Material.Outlined.ChevronRight" Class="member-arrow" aria-hidden="true" />
-            }
+            <MudIcon Icon="@Icons.Material.Outlined.ChevronRight" Class="member-arrow" aria-hidden="true" />
         </div>
 
         @if (Member.Skills.Count == 0)
@@ -24,7 +19,7 @@
         else
         {
             var groups = Member.Skills.GroupBy(skill => skill.Category).OrderBy(group => group.Key).ToArray();
-            @if (LinkToEntry && groups.Any(group => group.Count() > SkillsPerCategory))
+            @if (groups.Any(group => group.Count() > SkillsPerCategory))
             {
                 var action = _expanded ? "Show fewer skills" : $"Show all {Member.Skills.Count} skills";
                 <MudButton Class="show-skills" Color="Color.Primary" Size="Size.Small"
@@ -40,7 +35,7 @@
                     <div class="skill-group">
                         <h3>@(group.Key == SkillCategory.Technical ? "Technical" : "Domain Knowledge")</h3>
                         <div class="skill-list">
-                            @foreach (var skill in LinkToEntry && !_expanded ? group.Take(SkillsPerCategory) : group)
+                            @foreach (var skill in _expanded ? group : group.Take(SkillsPerCategory))
                             {
                                 <SkillChip @key="skill.Name" Skill="skill" />
                             }
@@ -54,26 +49,9 @@
 
 @code {
     private const int SkillsPerCategory = 3;
-    private static readonly string[] AvatarColors = ["mint", "lilac", "apricot", "sky"];
     private bool _expanded;
 
     /// <summary>The active member and the skills visible with the current filters.</summary>
     [Parameter, EditorRequired]
     public required DirectoryMember Member { get; set; }
-
-    /// <summary>Turn the entire card into one link when browsing the directory.</summary>
-    [Parameter]
-    public bool LinkToEntry { get; set; } = true;
-
-    private string AvatarClass => $"member-avatar avatar-{AvatarColors[Member.Id.ToByteArray()[0] % AvatarColors.Length]}";
-
-    private string Initials
-    {
-        get
-        {
-            var parts = Member.Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            var first = StringInfo.GetNextTextElement(parts[0]);
-            return (parts.Length == 1 ? first : first + StringInfo.GetNextTextElement(parts[^1])).ToUpperInvariant();
-        }
-    }
 }

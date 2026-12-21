@@ -8,7 +8,7 @@ using static Skillscape.Tests.DirectorySamples;
 
 namespace Skillscape.Core.Tests.Services;
 
-/// <summary>Checks directory rules independently of SQLite and Blazor.</summary>
+/// <summary>Checks directory and profile rules independently of SQLite and Blazor.</summary>
 public sealed class TeamMemberServiceTests
 {
     private static readonly DirectorySkill Sql = new("sql", "SQL", SkillCategory.Technical, Proficiency.Beginner);
@@ -184,6 +184,48 @@ public sealed class TeamMemberServiceTests
         reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token)).ReturnsAsync(new DirectoryResult([], [], 0, 0, 1));
         await new TeamMemberService(reader.Object, Mock.Of<IMemberProfileStore>(MockBehavior.Strict)).BrowseAsync(cancellationToken: cancellation.Token);
         reader.Verify(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), cancellation.Token), Times.Once);
+    }
+
+    /// <summary>Read just the requested member and expose complete, ordered groups without changing their assignments.</summary>
+    [Fact]
+    public async Task GetMemberProfileAsync_returns_both_categories_with_catalog_details_and_member_levels()
+    {
+        var member = Member("Casey Example", "Analyst", "Operations", Payroll, Sql,
+            Sql with { DisplayName = "Azure", Proficiency = Proficiency.Intermediate });
+        using var request = new CancellationTokenSource();
+        var store = new Mock<IMemberProfileStore>(MockBehavior.Strict);
+        store.Setup(s => s.FindAsync(member.Id, request.Token)).ReturnsAsync(member);
+        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(MockBehavior.Strict), store.Object);
+
+        var profile = await service.GetMemberProfileAsync(member.Id, request.Token);
+
+        Assert.NotNull(profile);
+        Assert.Equal(member.Id, profile.Id);
+        Assert.Equal(("Casey Example", "Analyst", "Operations"), (profile.Name, profile.Role, profile.Department));
+        var groups = profile.GetSkillsByCategory().ToArray();
+        Assert.Equal([SkillCategory.Technical, SkillCategory.DomainKnowledge], groups.Select(group => group.Key));
+        Assert.Equal([("Azure", Proficiency.Intermediate), ("SQL", Proficiency.Beginner)],
+            groups[0].Select(link => (link.Skill.DisplayName, link.Proficiency)));
+        var domain = Assert.Single(groups[1]);
+        Assert.Equal(("Payroll", "Sample ERP", Proficiency.Expert),
+            (domain.Skill.DisplayName, domain.Skill.BusinessApplication, domain.Proficiency));
+        store.Verify(s => s.FindAsync(member.Id, request.Token), Times.Once);
+    }
+
+    /// <summary>An active member can have no skills. Missing and archived members have no visible profile.</summary>
+    [Fact]
+    public async Task GetMemberProfileAsync_distinguishes_an_empty_profile_from_unknown_and_archived_members()
+    {
+        var empty = Member("Casey");
+        var archived = Archived("Casey", Payroll);
+
+        var profile = await ForProfile(empty).GetMemberProfileAsync(empty.Id);
+
+        Assert.NotNull(profile);
+        Assert.Empty(profile.GetSkillsByCategory());
+        Assert.Null(await ForProfile(null).GetMemberProfileAsync(Guid.NewGuid()));
+        Assert.Null(await ForProfile(archived).GetMemberProfileAsync(archived.Id));
+        Assert.Single(archived.Skills);
     }
 
     /// <summary>Registration validates identifying details while allowing different people to share a name.</summary>
