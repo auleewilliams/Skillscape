@@ -58,7 +58,9 @@ using their role, department and unique profile link.
 
 **Key Interactions:**
 - Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
+- Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial name and skill matches.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
+- With an exact skill selected, identify it in the result summary and emphasize its proficiency on each card. Further text and category filters narrow those results.
 - If the catalog includes a skill called "All skills", label the reset option "All skills (no filter)" and keep the skill's original spelling.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
@@ -74,8 +76,8 @@ using their role, department and unique profile link.
 **Empty / Error States:**
 | Condition | Display |
 |---|---|
-| No team members exist yet | Friendly empty state with prompt to add the first member |
-| Search / filter returns no results | "No members match your search" message; retain current filter values |
+| No team members exist yet and no filters are active | Friendly empty state with prompt to add the first member |
+| Search / filter returns no results | "No members match your search" message, naming the exact skill if selected. Retain the filters even if the last holder removes the skill. |
 | Data load error | Inline error alert with a retry action |
 
 ---

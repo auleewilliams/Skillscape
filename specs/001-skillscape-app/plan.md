@@ -65,8 +65,8 @@ Build a browser-based internal web application that replaces a team skills Excel
 - The [US1 acceptance scenarios](spec.md#user-story-1---browse-team-skills-directory-priority-p1)
   and FR-006 require searching for skill names as well as member names.
   [Directory controls](contracts/ui-routes.md#get-) combine partial text,
-  a single exact skill and a category. The specialized autocomplete and
-  expert finder in T051–T055 remain separate work.
+  a single exact skill and a category. The [expert finder](#expert-finder-t051t055)
+  uses the same controls and cards.
 - [T023's issue](https://github.com/auleewilliams/Skillscape/issues/26)
   proposed injecting the context into Core. That would introduce a cycle.
   The scoped `TeamMemberService` uses a reader defined in Core. The Data
@@ -139,6 +139,25 @@ and FR-008 on `t3/implement-milestone-5`. Follow the
   page in the viewer's Blazor circuit when they open a profile and return.
   Load the complete profile independently of those filters. Refresh open
   views when that member is saved, leaving edit drafts alone.
+
+## Expert finder (T051–T055)
+
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7) implements
+[US4](spec.md#user-story-4---find-who-knows-a-specific-skill-priority-p4)
+and FR-012 on `t3/implement-milestone-6`. Follow the
+[directory contract](contracts/ui-routes.md#get-) and the
+[local data restrictions](#constitution-check).
+
+- Keep the partial name and skill search from US1. Offer prefix suggestions
+  from the active skills already loaded for the selector. Choosing a suggestion
+  sets the exact skill filter and frees the text field for further refinement.
+- Use `SkillService.FindMembersBySkillAsync` and the directory reader for
+  exact searches. Look up the normalized skill name and order active
+  assignments by proficiency in SQLite. Keep the directory's name ordering
+  for ties, paging, category filters and profile links.
+- Show the selected skill's level on every result card. Retain the selection
+  if a profile update removes the last match, so the viewer can change or
+  clear the search.
 
 ## Project Structure
 
