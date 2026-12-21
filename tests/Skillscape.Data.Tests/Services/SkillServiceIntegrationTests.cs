@@ -190,6 +190,27 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(Proficiency.Expert, (await db.TeamMemberSkills.SingleAsync(s => s.TeamMemberId == first.Id)).Proficiency);
     }
 
+    /// <summary>A direct proficiency edit must also invalidate a form opened before that edit.</summary>
+    [Fact]
+    public async Task Direct_assignment_edit_prevents_a_stale_profile_save()
+    {
+        var original = await _members.AddMemberAsync("Example", skills: [Sql]);
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            var assignment = await db.TeamMemberSkills.SingleAsync();
+            assignment.UpdateProficiency(Proficiency.Expert);
+            await db.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<ProfileConflictException>(() => _members.UpdateMemberAsync(
+            original.Id, original.UpdatedAt, "Stale", null, null, [Sql]));
+
+        var saved = await _members.GetMemberForEditAsync(original.Id);
+        Assert.NotNull(saved);
+        Assert.Equal(original.Name, saved.Name);
+        Assert.Equal(Proficiency.Expert, Assert.Single(saved.Skills).Proficiency);
+    }
+
     /// <summary>Two competing forms based on the same version must never mix their details or skills.</summary>
     [Fact]
     public async Task Only_one_editor_can_commit_a_given_profile_version()

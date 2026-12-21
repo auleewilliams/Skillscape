@@ -53,11 +53,13 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
 
 - `Name` must be non-empty and non-whitespace after trimming.
 - `Role` and `Department` are informational only; uniqueness is not enforced — the application relies on the combination of name, role, and department to distinguish people visually.
-- Archived members are excluded from the directory and from skill-search results by default. Their `TeamMemberSkill` records are retained.
+- Archived members are excluded from the directory and from skill-search results by default. Keep their final assignments and proficiency levels even if an earlier edit arrives after archiving.
 - Changing a name, role, department or assignment advances `UpdatedAt`. A
   form carries the version it loaded. The save transaction checks the active
   member and this timestamp before making changes. Saving unchanged details
-  and levels preserves their timestamps.
+  and levels preserves their timestamps. A proficiency change advances the
+  member and assignment timestamps together, including when the assignment
+  was loaded directly. A stale save must leave both records intact.
 - Archiving sets `IsArchived = true` and updates `UpdatedAt`. Application code archives members. The physical cascade rule applies only to a database delete.
 
 ---
@@ -101,7 +103,7 @@ The assignment of a skill to a team member, enriched with a proficiency level. T
 **Business rules**
 
 - The composite primary key `(TeamMemberId, SkillId)` enforces that a team member cannot be assigned the same skill twice (FR-009).
-- `Proficiency` must be one of the three defined enum values; it may be updated by the team member at any time.
+- `Proficiency` must be one of the three defined enum values. Team members may update it while their profile is active.
 - Deleting a `TeamMember` cascades to all their `TeamMemberSkill` rows.
 - Deleting a `Skill` is restricted while any `TeamMemberSkill` row references it.
 

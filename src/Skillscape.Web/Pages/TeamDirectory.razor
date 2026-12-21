@@ -15,6 +15,11 @@
                StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
 </div>
 
+@{
+    var skillNames = _result?.SkillNames ?? [];
+    var allSkillsLabel = skillNames.Contains(AllSkills, StringComparer.OrdinalIgnoreCase)
+        ? $"{AllSkills} (no filter)" : AllSkills;
+}
 <MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
     <MudTextField T="string" @ref="_searchField" @bind-Value="State.Search" @bind-Value:after="FiltersChangedAsync"
                   Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
@@ -23,9 +28,9 @@
                   Placeholder="Search by name or skill" />
     <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
                Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-               aria-label="Filter by skill" Placeholder="All skills" ListClass="directory-skill-options">
-        <MudSelectItem T="string" Value="@((string?)null)">All skills</MudSelectItem>
-        @foreach (var skill in _result?.SkillNames ?? [])
+               aria-label="Filter by skill" Placeholder="@allSkillsLabel" ListClass="directory-skill-options">
+        <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
+        @foreach (var skill in skillNames)
         {
             <MudSelectItem @key="skill" T="string" Value="@skill">@skill</MudSelectItem>
         }
@@ -98,6 +103,7 @@ else if (_result is { } result)
 }
 
 @code {
+    private const string AllSkills = "All skills";
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;

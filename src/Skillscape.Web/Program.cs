@@ -44,6 +44,7 @@ var app = builder.Build();
 await using (var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
 {
     await db.Database.MigrateAsync();
+    TeamDirectoryReader.PrepareSkillQuery(db);
 }
 
 if (!app.Environment.IsDevelopment())

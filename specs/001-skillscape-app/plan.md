@@ -51,6 +51,11 @@ Build a browser-based internal web application that replaces a team skills Excel
   applies migrations once at startup with a separate, short-lived context
   before accepting requests. The default relative SQLite path is resolved
   from the Web content root. Tests override it with isolated databases.
+- T010, T012 and T013 on `t3/implement-milestone-2` also cover direct
+  assignment edits under [FR-003 and FR-014](spec.md#functional-requirements).
+  Load the owning member with the assignment so the same domain rule
+  updates both timestamps. Check the original profile version and archive
+  status on write. A conflicting save must roll back both changes.
 - T028 replaced the landing page with the directory. The MudBlazor providers and router share the
   interactive server render mode in `App.razor`. The shell uses a light
   palette and does not subscribe the circuit to system theme changes.
@@ -73,6 +78,10 @@ Build a browser-based internal web application that replaces a team skills Excel
   paging. Only the resulting 12 cards need assignment details. The directory
   shows three skills per category initially, prioritizing matches, and can
   expand the remaining skills inline.
+- Prepare the shared skill selector query after migration to move compilation
+  off the first page request. Each read still gets fresh results from its own
+  SQLite snapshot. Yield before starting SQLite work so Blazor can render
+  while the provider executes the queries.
 - Query filters protect both members and assignments. Keep an empty
   directory distinct from a filtered search with no matches. Ignore stale
   completions when the filter changes and keep the inputs available on errors.

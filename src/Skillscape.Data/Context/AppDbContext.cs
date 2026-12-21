@@ -14,8 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     /// <summary>Shared skill catalog entries.</summary>
     public DbSet<Skill> Skills => Set<Skill>();
 
-    /// <summary>Assignments visible for active members.</summary>
-    public DbSet<TeamMemberSkill> TeamMemberSkills => Set<TeamMemberSkill>();
+    /// <summary>Active assignments with the owning profile required to record a proficiency change.</summary>
+    public IQueryable<TeamMemberSkill> TeamMemberSkills => Set<TeamMemberSkill>().Include(link => link.TeamMember);
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -40,7 +40,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         members.Property(member => member.Name).HasMaxLength(ProfileText.MaxLength).IsRequired();
         members.Property(member => member.Role).HasMaxLength(ProfileText.MaxLength);
         members.Property(member => member.Department).HasMaxLength(ProfileText.MaxLength);
-        members.Property(member => member.IsArchived).HasDefaultValue(false);
+        // Reject an edit if another writer changed or archived this profile after it was read.
+        members.Property(member => member.IsArchived).HasDefaultValue(false).IsConcurrencyToken();
+        members.Property(member => member.UpdatedAt).IsConcurrencyToken();
         members.HasIndex(member => member.Name);
         members.HasIndex(member => member.IsArchived);
         members.HasQueryFilter(member => !member.IsArchived);

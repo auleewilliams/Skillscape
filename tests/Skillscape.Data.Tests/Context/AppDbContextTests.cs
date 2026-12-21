@@ -26,6 +26,21 @@ public sealed class AppDbContextTests : IAsyncLifetime
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
 
+    /// <summary>Preparing the selector only compiles its query. Fetching rows waits for a directory read.</summary>
+    [Fact]
+    public async Task Preparing_skill_query_does_not_open_a_database()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        var opened = false;
+        connection.StateChange += (_, change) => opened |= change.CurrentState == System.Data.ConnectionState.Open;
+        await using var startup = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection).Options);
+
+        TeamDirectoryReader.PrepareSkillQuery(startup);
+
+        Assert.False(opened);
+    }
+
     /// <summary>Directory projections use a fresh context and never expose archived people or their private skills.</summary>
     [Fact]
     public async Task Directory_reads_only_active_members_with_current_assignments()
@@ -236,24 +251,108 @@ public sealed class AppDbContextTests : IAsyncLifetime
         Assert.Equal(2, await _db.TeamMemberSkills.IgnoreQueryFilters().CountAsync());
     }
 
-    /// <summary>A loaded assignment can change level without duplicating a catalog entry or a link.</summary>
-    [Fact]
-    public async Task Updating_proficiency_persists_the_level_and_timestamp()
+    /// <summary>A direct assignment edit updates the member and assignment together, preserving their identity.</summary>
+    [Theory]
+    [InlineData(Proficiency.Expert)]
+    [InlineData(Proficiency.Intermediate)]
+    public async Task Updating_proficiency_persists_the_level_and_timestamp(Proficiency finalLevel)
     {
         var member = await InsertAssignmentAsync();
         _db.ChangeTracker.Clear();
         var assignment = await _db.TeamMemberSkills.SingleAsync();
 
-        assignment.UpdateProficiency(Proficiency.Expert);
+        // Returning to the original level before saving still changes the assignment timestamp.
+        assignment.UpdateProficiency(Proficiency.Beginner);
+        assignment.UpdateProficiency(finalLevel);
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
         var saved = await _db.TeamMemberSkills.SingleAsync();
         Assert.Equal(member.Id, saved.TeamMemberId);
         Assert.Equal(assignment.SkillId, saved.SkillId);
-        Assert.Equal(Proficiency.Expert, saved.Proficiency);
+        Assert.Equal(finalLevel, saved.Proficiency);
         Assert.Equal(assignment.LastUpdatedAt, saved.LastUpdatedAt);
+        var profile = await _db.TeamMembers.AsNoTracking().SingleAsync();
+        Assert.Equal(member.CreatedAt, profile.CreatedAt);
+        Assert.True(profile.UpdatedAt > member.UpdatedAt);
+        Assert.Equal(saved.LastUpdatedAt, profile.UpdatedAt);
         Assert.Equal(1, await _db.Skills.CountAsync());
+    }
+
+    /// <summary>A newer proficiency change must survive a late save from a different context.</summary>
+    [Fact]
+    public async Task Direct_assignment_edits_check_the_loaded_profile_version()
+    {
+        await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var pending = await _db.TeamMemberSkills.SingleAsync();
+        await using var other = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var first = await other.TeamMemberSkills.SingleAsync();
+        first.UpdateProficiency(Proficiency.Expert);
+        await other.SaveChangesAsync();
+
+        pending.UpdateProficiency(Proficiency.Beginner);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _db.SaveChangesAsync());
+        _db.ChangeTracker.Clear();
+        var profile = await _db.TeamMembers.Include(m => m.Skills).SingleAsync();
+        var saved = Assert.Single(profile.Skills);
+        Assert.Equal(Proficiency.Expert, saved.Proficiency);
+        Assert.Equal(first.LastUpdatedAt, saved.LastUpdatedAt);
+        Assert.Equal(first.LastUpdatedAt, profile.UpdatedAt);
+    }
+
+    /// <summary>Skipping a required member read cannot bypass the profile's version and archive checks.</summary>
+    [Fact]
+    public async Task An_assignment_without_its_member_cannot_change_proficiency()
+    {
+        await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var assignment = await _db.Set<TeamMemberSkill>().SingleAsync();
+        var version = assignment.LastUpdatedAt;
+
+        Assert.Throws<InvalidOperationException>(() => assignment.UpdateProficiency(Proficiency.Expert));
+
+        Assert.Equal(Proficiency.Intermediate, assignment.Proficiency);
+        Assert.Equal(version, assignment.LastUpdatedAt);
+        Assert.False(_db.ChangeTracker.HasChanges());
+    }
+
+    /// <summary>A pending proficiency edit cannot overwrite history after another operation archives the member.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Archive_prevents_stale_assignment_edits(bool loadThroughProfile, bool readHistoryBeforeSave)
+    {
+        var member = await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var assignment = loadThroughProfile
+            ? Assert.Single((await _db.TeamMembers.Include(m => m.Skills).SingleAsync()).Skills)
+            : await _db.TeamMemberSkills.SingleAsync();
+        var originalTime = assignment.LastUpdatedAt;
+        assignment.UpdateProficiency(Proficiency.Expert);
+
+        await using var other = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var profile = await other.TeamMembers.SingleAsync();
+        profile.Archive();
+        await other.SaveChangesAsync();
+
+        if (readHistoryBeforeSave)
+        {
+            await _db.TeamMembers.IgnoreQueryFilters().LoadAsync();
+        }
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _db.SaveChangesAsync());
+        _db.ChangeTracker.Clear();
+        var history = await _db.TeamMembers.IgnoreQueryFilters().Include(m => m.Skills).SingleAsync();
+        Assert.Equal(member.Id, history.Id);
+        Assert.True(history.IsArchived);
+        Assert.Equal(profile.UpdatedAt, history.UpdatedAt);
+        var saved = Assert.Single(history.Skills);
+        Assert.Equal(Proficiency.Intermediate, saved.Proficiency);
+        Assert.Equal(originalTime, saved.LastUpdatedAt);
     }
 
     /// <summary>The unique lookup index protects concurrent catalog inserts across categories.</summary>

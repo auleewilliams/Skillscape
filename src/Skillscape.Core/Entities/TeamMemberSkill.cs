@@ -34,7 +34,8 @@ public sealed class TeamMemberSkill
     /// <summary>The shared skill catalog entry.</summary>
     public Skill Skill { get; private set; } = null!;
 
-    /// <summary>Records a new proficiency without changing the assignment's identity.</summary>
+    /// <summary>Records a new proficiency and advances the owning profile's version with it.</summary>
+    /// <exception cref="InvalidOperationException">The member is archived or has not been loaded.</exception>
     public void UpdateProficiency(Proficiency proficiency)
     {
         if (!Enum.IsDefined(proficiency))
@@ -44,7 +45,8 @@ public sealed class TeamMemberSkill
 
         if (Proficiency != proficiency)
         {
-            LastUpdatedAt = TeamMember?.RecordChange() ?? DateTimeOffset.UtcNow;
+            var member = TeamMember ?? throw new InvalidOperationException("Load the member before editing a skill.");
+            LastUpdatedAt = member.RecordChange();
             Proficiency = proficiency;
         }
     }
