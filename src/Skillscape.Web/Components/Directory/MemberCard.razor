@@ -37,7 +37,7 @@
                         <div class="skill-list">
                             @foreach (var skill in _expanded ? group : group.Take(SkillsPerCategory))
                             {
-                                <SkillChip @key="skill.Name" Skill="skill" />
+                                <SkillChip @key="skill.Name" Skill="skill" IsMatch="@(skill.DisplayName == SelectedSkill)" />
                             }
                         </div>
                     </div>
@@ -54,4 +54,8 @@
     /// <summary>The active member and the skills visible with the current filters.</summary>
     [Parameter, EditorRequired]
     public required DirectoryMember Member { get; set; }
+
+    /// <summary>The selected catalog display name whose proficiency determines the result order.</summary>
+    [Parameter]
+    public string? SelectedSkill { get; set; }
 }

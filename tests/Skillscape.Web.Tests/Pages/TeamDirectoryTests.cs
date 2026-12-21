@@ -32,7 +32,9 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<DirectoryUpdates>();
         Services.AddScoped<DirectoryState>();
         Services.AddScoped<TeamMemberService>();
+        Services.AddScoped<SkillService>();
         Services.AddSingleton(_reader.Object);
+        Services.AddSingleton(Mock.Of<ISkillCatalog>(MockBehavior.Strict));
         Services.AddSingleton(Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
         JSInterop.Mode = JSRuntimeMode.Loose;
         _popovers = Render<MudPopoverProvider>();
@@ -131,27 +133,139 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>The real input debounces consecutive edits and the latest query controls the cards.</summary>
     [Fact]
-    public void Search_filters_by_partial_name_or_skill_and_can_be_cleared()
+    public async Task Search_filters_by_partial_name_or_skill_and_can_be_cleared()
     {
         var page = Show(Member("River", Sql), Member("Taylor", Payroll));
-        var field = page.FindComponent<MudTextField<string>>();
+        var field = page.FindComponent<MudAutocomplete<string>>();
         Assert.Equal(300, field.Instance.DebounceInterval);
-        field.Find("input").Input("Ta");
-        field.Find("input").Input(" RiV ");
+        await page.InvokeAsync(() =>
+        {
+            field.Find("input").Input("Ta");
+            field.Find("input").Input(" RiV ");
+        });
 
         page.WaitForAssertion(() => Assert.Contains("River", Assert.Single(page.FindComponents<MemberCard>()).Markup), TimeSpan.FromSeconds(3));
         _reader.Verify(reader => reader.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
 
-        field.Find("input").Input("paYr");
+        await page.InvokeAsync(() => field.Find("input").Input("paYr"));
         page.WaitForAssertion(() => Assert.Contains("Taylor", Assert.Single(page.FindComponents<MemberCard>()).Markup), TimeSpan.FromSeconds(3));
 
-        field.Find("input").Input("nobody");
+        await page.InvokeAsync(() => field.Find("input").Input("nobody"));
         page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
         Assert.Empty(page.FindComponents<MemberCard>());
         Assert.DoesNotContain("Add the first team member", page.Markup);
-        page.FindAll("button").Single(b => b.TextContent.Contains("Clear filters")).Click();
+        await page.InvokeAsync(() => page.Find(".clear-filters").Click());
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
         Assert.Equal("", field.Find("input").GetAttribute("value") ?? "");
+    }
+
+    /// <summary>Choosing a suggestion switches from partial matches to holders of that exact skill.</summary>
+    [Fact]
+    public void Selecting_a_skill_suggestion_shows_only_its_holders_and_highlights_their_ranked_levels()
+    {
+        var sqlite = Sql with { DisplayName = "SQLite" };
+        var beginner = Member("Alex", sqlite, Sql with { Proficiency = Proficiency.Beginner });
+        var expert = Member("Zoë", Sql, Payroll);
+        var intermediate = Member("Casey", Sql with { Proficiency = Proficiency.Intermediate });
+        var page = Show(beginner, expert, intermediate, Member("SQL trainer"), Member("Robin", sqlite),
+            Archived("Former", Sql, Sql with { DisplayName = "SQL Server" }));
+        var input = page.Find("input[aria-label='Search by name or skill']");
+
+        input.Input(" sqL ");
+        page.WaitForAssertion(() => Assert.Contains("SQL trainer", page.FindAll(".member-card h2")[^1].TextContent),
+            TimeSpan.FromSeconds(3));
+        Assert.Equal(5, page.FindComponents<MemberCard>().Count);
+        _popovers.WaitForAssertion(() => Assert.Equal(["SQL", "SQLite"],
+            _popovers.FindAll("[role=option]").Select(option => option.TextContent.Trim())), TimeSpan.FromSeconds(3));
+        _popovers.FindAll("[role=option]")[0].Click();
+
+        page.WaitForAssertion(() => Assert.Equal(["Zoë", "Casey", "Alex"],
+            page.FindAll(".member-card h2").Select(heading => heading.TextContent)));
+        Assert.Equal(["Expert", "Intermediate", "Beginner"],
+            page.FindAll(".skill-match .skill-level").Select(label => label.TextContent.Trim()));
+        Assert.Contains("SQL", page.Find(".directory-count").TextContent);
+        Assert.Contains("Expert first", page.Find(".directory-count").TextContent);
+        Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
+        Assert.Equal("", input.GetAttribute("value") ?? "");
+        Assert.NotNull(page.Find($"a[href='/member/{expert.Id}']"));
+
+        input.Input("cas");
+        page.WaitForAssertion(() => Assert.Contains("Casey", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+            TimeSpan.FromSeconds(3));
+        page.Find(".clear-filters").Click();
+        Assert.Equal(5, page.FindComponents<MemberCard>().Count);
+        Assert.Empty(page.FindAll(".skill-match"));
+        Assert.DoesNotContain("Expert first", page.Markup);
+    }
+
+    /// <summary>A selected skill can lose its last assignment while the viewer is on the directory.</summary>
+    [Fact]
+    public async Task Exact_search_stays_visible_and_recoverable_when_no_one_has_the_skill_anymore()
+    {
+        var member = Member("River", Payroll);
+        var page = Show(member, Member("Taylor", Sql));
+        page.Find("input[aria-label='Search by name or skill']").Input("pay");
+        _popovers.WaitForAssertion(() => Assert.Contains("Payroll", _popovers.Markup), TimeSpan.FromSeconds(3));
+        _popovers.Find("[role=option]").Click();
+        page.WaitForAssertion(() => Assert.Contains("Payroll", page.Find(".directory-count").TextContent));
+        Assert.Contains("Example ERP", page.Find(".skill-match").TextContent);
+
+        member.Archive();
+        await page.InvokeAsync(() => Services.GetRequiredService<DirectoryUpdates>().NotifySaved(member.Id));
+
+        page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Find(".directory-empty").TextContent));
+        Assert.Contains("Payroll", page.Find(".directory-empty").TextContent);
+        Assert.Empty(page.FindComponents<MemberCard>());
+        Assert.DoesNotContain("Add the first team member", page.Markup);
+        page.Find(".clear-filters").Click();
+        Assert.Contains("Taylor", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+    }
+
+    /// <summary>The search field's own clear button removes only the free text, keeping the exact skill.</summary>
+    [Fact]
+    public async Task Clearing_the_search_input_restores_all_holders_of_the_selected_skill()
+    {
+        var page = Show(Member("River", Sql), Member("Sam", Sql), Member("Other", Payroll));
+        await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
+        var search = page.FindComponent<MudAutocomplete<string>>();
+        search.Find("input").Input("riv");
+        page.WaitForAssertion(() => Assert.Contains("River", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+            TimeSpan.FromSeconds(3));
+
+        search.Find("button[aria-label='Clear']").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(["River", "Sam"],
+            page.FindAll(".member-card h2").Select(heading => heading.TextContent)));
+        Assert.Contains("SQL", page.Find(".directory-count").TextContent);
+    }
+
+    /// <summary>Moving to the next control during the debounce must not leave stale cards under new text.</summary>
+    [Fact]
+    public void Leaving_the_search_box_immediately_still_applies_the_typed_name()
+    {
+        var page = Show(Member("River", Sql), Member("Sam", Payroll));
+        var search = page.Find("input[aria-label='Search by name or skill']");
+        search.Input("sam");
+        search.Blur();
+
+        page.WaitForAssertion(() => Assert.Contains("Sam", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+            TimeSpan.FromSeconds(3));
+        Assert.Equal("sam", search.GetAttribute("value"));
+    }
+
+    /// <summary>Clear filters also discards a draft that has not reached the directory reader.</summary>
+    [Fact]
+    public void Clearing_filters_cancels_unfinished_typing()
+    {
+        var page = Show(Member("River", Sql), Member("Sam", Payroll));
+        page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
+        var search = page.Find("input[aria-label='Search by name or skill']");
+        search.Input("Sam");
+        page.Find(".clear-filters").Click();
+
+        Assert.Equal("", search.GetAttribute("value") ?? "");
+        Assert.Equal(2, page.FindComponents<MemberCard>().Count);
+        Assert.Empty(page.FindAll(".clear-filters"));
     }
 
     /// <summary>The category control limits people and chips, and combines with an exact skill.</summary>
@@ -206,6 +320,11 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.NotNull(page.Find("a[href='/member/new']"));
         Assert.DoesNotContain("No members match", page.Markup);
         Assert.Empty(page.FindComponents<MemberCard>());
+
+        page.Find("input[aria-label='Search by name or skill']").Input("Unknown skill");
+        page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
+        page.Find(".clear-filters").Click();
+        Assert.Contains("Add the first team member", page.Markup);
     }
 
     /// <summary>Loading and retry preserve filters, avoid raw exceptions and recover without a page reload.</summary>

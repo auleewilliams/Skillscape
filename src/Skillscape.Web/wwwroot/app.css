@@ -212,10 +212,16 @@ main .mud-button {
 .directory-count {
     display: flex;
     justify-content: space-between;
+    gap: 0.5rem 1rem;
+    flex-wrap: wrap;
     scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
     margin-bottom: 0.875rem;
     font-size: 0.9375rem;
     font-weight: 600;
+}
+
+.directory-count, .directory-empty {
+    overflow-wrap: anywhere;
 }
 
 .member-card {
@@ -325,6 +331,14 @@ main .mud-button {
 
 .skill-chip.skill-technical { color: #184e80; background: #e8f2fc; }
 .skill-chip.skill-domain { color: #593788; background: #f2ecfc; }
+
+.skill-chip.skill-match {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.skill-match .skill-level {
+    font-weight: 700;
+}
 
 .skill-chip .mud-chip-content {
     flex-wrap: wrap;
