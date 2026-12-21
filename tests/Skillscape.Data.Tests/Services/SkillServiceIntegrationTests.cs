@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Models;
@@ -28,7 +29,7 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         };
         _factory = new ContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
         _members = new TeamMemberService(new TeamDirectoryReader(_factory), new MemberProfileStore(_factory));
-        _skills = new SkillService(new SkillCatalog(_factory));
+        _skills = new SkillService(new SkillCatalog(_factory), new TeamDirectoryReader(_factory));
     }
 
     /// <summary>Use the application's migrations, including its unique key and foreign keys.</summary>
@@ -43,6 +44,63 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
     {
         _directory.Delete(recursive: true);
         return Task.CompletedTask;
+    }
+
+    /// <summary>SQLite ranks the exact active assignments before paging, ignoring similar skills and names.</summary>
+    [Fact]
+    public async Task FindMembersBySkillAsync_orders_in_SQLite_and_preserves_the_selected_level_across_pages()
+    {
+        var sqlite = Sql with { DisplayName = "SQLite", Proficiency = Proficiency.Expert };
+        var beginner = await _members.AddMemberAsync("Alex", skills: [sqlite, Sql]);
+        var expert = await _members.AddMemberAsync("Zoë", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+        var intermediate = await _members.AddMemberAsync("Casey", skills: [Sql with { Proficiency = Proficiency.Intermediate }]);
+        await _members.AddMemberAsync("SQL", skills: [sqlite]);
+        var former = await _members.AddMemberAsync("Former", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+        await using var db = await _factory.CreateDbContextAsync();
+        (await db.TeamMembers.SingleAsync(m => m.Id == former.Id)).Archive();
+        await db.SaveChangesAsync();
+
+        var commands = new List<string>();
+        var factory = new ContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(db.Database.GetConnectionString())
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted]).Options);
+        var service = new SkillService(new SkillCatalog(factory), new TeamDirectoryReader(factory));
+        var first = await service.FindMembersBySkillAsync("  sQL ", pageSize: 2);
+
+        Assert.Contains(commands, sql => sql.Contains("ORDER BY") && sql.Contains("\"Proficiency\" DESC"));
+        Assert.Equal(4, first.ActiveCount);
+        Assert.Equal(3, first.MatchCount);
+        Assert.Equal([expert.Id, intermediate.Id], first.Members.Select(m => m.Id));
+        Assert.Equal([Proficiency.Expert, Proficiency.Intermediate], first.Members.Select(m => m.Skills[0].Proficiency));
+        var second = await _skills.FindMembersBySkillAsync("SQL", page: 2, pageSize: 2);
+        var last = Assert.Single(second.Members);
+        Assert.Equal(beginner.Id, last.Id);
+        Assert.Equal(("SQL", Proficiency.Beginner), (last.Skills[0].DisplayName, last.Skills[0].Proficiency));
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQ")).Members);
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQL", category: SkillCategory.DomainKnowledge)).Members);
+        var filtered = await _skills.FindMembersBySkillAsync("SQL", search: "ZOË", category: SkillCategory.Technical);
+        Assert.Equal(expert.Id, Assert.Single(filtered.Members).Id);
+    }
+
+    /// <summary>The catalog entry survives removal of the last assignment without returning its former holder.</summary>
+    [Fact]
+    public async Task FindMembersBySkillAsync_reflects_edits_and_reports_no_matches_after_the_last_removal()
+    {
+        var member = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        var skillId = Assert.Single(member.Skills).SkillId;
+        await _members.UpdateSkillProficiencyAsync(member.Id, skillId, Proficiency.Expert);
+        var updated = await _skills.FindMembersBySkillAsync("sql");
+        Assert.Equal(Proficiency.Expert, Assert.Single(Assert.Single(updated.Members).Skills).Proficiency);
+
+        await _members.RemoveSkillAsync(member.Id, skillId);
+        var empty = await _skills.FindMembersBySkillAsync("SQL");
+
+        Assert.Empty(empty.Members);
+        Assert.Empty(empty.SkillNames);
+        Assert.Equal(1, empty.ActiveCount);
+        Assert.Equal(0, empty.MatchCount);
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Equal(skillId, (await db.Skills.SingleAsync()).Id);
     }
 
     /// <summary>Case, extra whitespace, category and different members cannot create duplicate catalog entries.</summary>

@@ -37,9 +37,15 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
     private static async Task<DirectoryResult> ReadPageAsync(
         AppDbContext db, DirectoryQuery query, CancellationToken cancellationToken)
     {
-        var candidates = await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken);
+        var candidates = query.SelectedSkill is null
+            ? await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken)
+            : await db.TeamMemberSkills.Where(query.MatchesSkill)
+                .OrderByDescending(link => link.Proficiency)
+                .Select(query.SkillCandidate).ToListAsync(cancellationToken);
+        // An exact search only reads holders. Distinguish no matches from an empty team.
+        var activeCount = query.SelectedSkill is null ? candidates.Count : await db.TeamMembers.CountAsync(cancellationToken);
         var skills = await ActiveSkillNames(db).ToListAsync(cancellationToken);
-        var page = query.SelectPage(candidates, skills);
+        var page = query.SelectPage(candidates, skills, activeCount);
         if (page.Members.Count == 0)
         {
             return page;

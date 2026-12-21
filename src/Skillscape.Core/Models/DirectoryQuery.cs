@@ -14,7 +14,6 @@ public sealed class DirectoryQuery
 {
     private readonly string? _term;
     private readonly string? _fragment;
-    private readonly string? _selected;
     private readonly int _page;
     private readonly int _pageSize;
     private readonly Guid? _memberId;
@@ -31,7 +30,7 @@ public sealed class DirectoryQuery
         Category = category;
         _term = ProfileText.Optional(search);
         _fragment = namesOnly || _term is null ? null : Skill.NormalizeName(_term);
-        _selected = string.IsNullOrWhiteSpace(skillName) ? null : Skill.NormalizeName(skillName);
+        SelectedSkill = string.IsNullOrWhiteSpace(skillName) ? null : Skill.NormalizeName(skillName);
         _page = page;
         _pageSize = pageSize;
         _memberId = memberId;
@@ -40,24 +39,35 @@ public sealed class DirectoryQuery
     /// <summary>Restricts matching and displayed skills to this category when set.</summary>
     public SkillCategory? Category { get; }
 
-    /// <summary>Projects only the profile and scores needed for this search, without materializing every assignment.</summary>
+    /// <summary>The normalized catalog key for an exact search, or null when browsing.</summary>
+    public string? SelectedSkill { get; }
+
+    /// <summary>Projects the profile and best partial skill match when browsing all active members.</summary>
     public Expression<Func<TeamMember, DirectoryCandidate>> Candidate => member => new DirectoryCandidate(
         member.Id, member.Name, member.Role, member.Department, member.IsArchived,
         Category == null || member.Skills.Any(link => link.Skill.Category == Category),
-        _selected == null ? null : member.Skills
-            .Where(link => (Category == null || link.Skill.Category == Category) && link.Skill.Name == _selected)
-            .Max(link => (Proficiency?)link.Proficiency),
+        null,
         _fragment == null ? null : member.Skills
             .Where(link => (Category == null || link.Skill.Category == Category) && link.Skill.Name.Contains(_fragment))
             .Max(link => (Proficiency?)link.Proficiency));
 
+    /// <summary>Restricts the assignment query to the selected catalog entry and category.</summary>
+    public Expression<Func<TeamMemberSkill, bool>> MatchesSkill => link =>
+        link.Skill.Name == SelectedSkill && (Category == null || link.Skill.Category == Category);
+
+    /// <summary>Uses the exact assignment's level for ranking, even when other skills match the text.</summary>
+    public Expression<Func<TeamMemberSkill, DirectoryCandidate>> SkillCandidate => link => new DirectoryCandidate(
+        link.TeamMemberId, link.TeamMember.Name, link.TeamMember.Role, link.TeamMember.Department, link.TeamMember.IsArchived,
+        true, link.Proficiency,
+        _fragment == null ? null : link.TeamMember.Skills
+            .Where(other => (Category == null || other.Skill.Category == Category) && other.Skill.Name.Contains(_fragment))
+            .Max(other => (Proficiency?)other.Proficiency));
+
     /// <summary>Applies Unicode name matching, stable ordering and paging to the projected rows.</summary>
-    public DirectoryResult SelectPage(IReadOnlyList<DirectoryCandidate> candidates, IReadOnlyList<string> skillNames)
+    public DirectoryResult SelectPage(IReadOnlyList<DirectoryCandidate> candidates, IReadOnlyList<string> skillNames, int activeCount)
     {
-        var active = candidates.Where(row => !row.IsArchived).ToArray();
-        var matches = active.Where(row => row.InCategory &&
+        var matches = candidates.Where(row => !row.IsArchived && row.InCategory &&
                 (_memberId is null || _memberId == row.Id) &&
-                (_selected is null || row.SelectedLevel.HasValue) &&
                 (_term is null || row.SearchLevel.HasValue || row.Name.Contains(_term, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(row => row.SelectedLevel ?? row.SearchLevel)
             .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
@@ -71,7 +81,7 @@ public sealed class DirectoryQuery
         var members = matches.Skip((current - 1) * _pageSize).Take(_pageSize)
             .Select(row => new DirectoryMember(row.Id, row.Name, row.Role, row.Department, []))
             .ToArray();
-        return new DirectoryResult(members, skillNames, active.Length, matches.Length, current);
+        return new DirectoryResult(members, skillNames, activeCount, matches.Length, current);
     }
 
     /// <summary>Put the exact selection and highest rated text matches first on each card.</summary>
@@ -80,7 +90,7 @@ public sealed class DirectoryQuery
         var members = page.Members.Select(member => member with
         {
             Skills = assignments[member.Id]
-                .OrderByDescending(skill => skill.Name == _selected)
+                .OrderByDescending(skill => skill.Name == SelectedSkill)
                 .ThenByDescending(skill => _fragment is not null && skill.Name.Contains(_fragment, StringComparison.Ordinal)
                     ? skill.Proficiency : (Proficiency?)null)
                 .ThenBy(skill => skill.Name, StringComparer.Ordinal)
