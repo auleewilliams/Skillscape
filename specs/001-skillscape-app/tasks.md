@@ -99,33 +99,41 @@ remain required before merge.
 
 ## Phase 4: User Story 2 — Self-Manage My Skills Profile (Priority: P2)
 
+[Milestone 04](https://github.com/auleewilliams/Skillscape/milestone/5) follows
+the [profile design](plan.md#self-managed-profiles-t030t045) and
+[registration and editing contracts](contracts/ui-routes.md#get-membernew).
+
 **Goal**: Any user can register a new team member and manage that member's skills, including free-text skill entry with autocomplete suggestions.
 
 **Independent Test**: Navigate to `/member/new`; add a member with skills; confirm they appear in the directory. Navigate to `/member/{id}/edit`; add, update proficiency of, and remove a skill; confirm changes appear on profile and in directory.
 
 ### Tests for User Story 2 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T030 [P] [US2] Write unit tests for `TeamMemberService.AddMemberAsync` (trims name, rejects blank name, creates member) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T031 [P] [US2] Write unit tests for `SkillService.FindOrCreateAsync` (normalises input, returns existing skill on case-insensitive match, creates new skill for novel name) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
-- [ ] T032 [P] [US2] Write unit tests for `TeamMemberService.AddSkillAsync` (assigns skill with proficiency, prevents duplicate) and `RemoveSkillAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T033 [P] [US2] Write unit tests for `SkillService.GetAutocompleteSuggestionsAsync` (returns matching skills ordered by DisplayName prefix, excludes skills already on the member) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
-- [ ] T034 [P] [US2] Write integration test confirming skill normalisation deduplication persists correctly in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
-- [ ] T035 [P] [US2] Write bUnit component test for `AddMember.razor`: name validation, skill chip added on autocomplete selection, form submits in `tests/Skillscape.Web.Tests/Pages/AddMemberTests.cs`
-- [ ] T036 [P] [US2] Write bUnit component test for `EditProfile.razor`: pre-populated skills shown, chip removal works, save navigates to profile in `tests/Skillscape.Web.Tests/Pages/EditProfileTests.cs`
+- [x] T030 [P] [US2] Write unit tests for `TeamMemberService.AddMemberAsync` (trims name, rejects blank name, creates member) in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T031 [P] [US2] Write unit tests for `SkillService.FindOrCreateAsync` (normalises input, returns existing skill on case-insensitive match, creates new skill for novel name) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
+- [x] T032 [P] [US2] Write unit tests for `TeamMemberService.AddSkillAsync` (assigns skill with proficiency, prevents duplicate) and `RemoveSkillAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T033 [P] [US2] Write unit tests for `SkillService.GetAutocompleteSuggestionsAsync` (returns matching skills ordered by DisplayName prefix, excludes skills already on the member) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
+- [x] T034 [P] [US2] Write integration test confirming skill normalisation deduplication persists correctly in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
+- [x] T035 [P] [US2] Write bUnit component test for `AddMember.razor`: name validation, skill chip added on autocomplete selection, form submits in `tests/Skillscape.Web.Tests/Pages/AddMemberTests.cs`
+- [x] T036 [P] [US2] Write bUnit component test for `EditProfile.razor`: pre-populated skills shown, chip removal works, save navigates to profile in `tests/Skillscape.Web.Tests/Pages/EditProfileTests.cs`
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] Implement `SkillService` in `src/Skillscape.Core/Services/SkillService.cs`: `FindOrCreateAsync` (normalise → lookup → create), `GetAutocompleteSuggestionsAsync` (prefix search on `Skill.Name`); add XML doc comments
-- [ ] T038 [US2] Add `AddMemberAsync`, `AddSkillAsync`, `RemoveSkillAsync`, `UpdateSkillProficiencyAsync` to `src/Skillscape.Core/Services/TeamMemberService.cs`; add XML doc comments
-- [ ] T039 [US2] Register `SkillService` as scoped in `src/Skillscape.Web/Program.cs`
-- [ ] T040 [P] [US2] Create `SkillAutocomplete` component in `src/Skillscape.Web/Components/Skills/SkillAutocomplete.razor`: wraps `MudAutocomplete<string>` with async `SearchFunc` calling `SkillService.GetAutocompleteSuggestionsAsync`; emits `EventCallback<string>` on selection; supports free-text entry for novel skill names
-- [ ] T041 [P] [US2] Create `ProficiencySelect` component in `src/Skillscape.Web/Components/Skills/ProficiencySelect.razor`: `MudSelect<Proficiency>` bound to a `Proficiency` value; emits `EventCallback<Proficiency>` on change
-- [ ] T042 [P] [US2] Create `SkillEntryRow` component in `src/Skillscape.Web/Components/Skills/SkillEntryRow.razor`: combines `SkillAutocomplete` + `ProficiencySelect` + category select + optional BusinessApplication field + remove button; used in both Add and Edit forms
-- [ ] T043 [US2] Create `AddMember.razor` page in `src/Skillscape.Web/Pages/AddMember.razor` (`@page "/member/new"`): name field with validation, one or more `SkillEntryRow` components, "Add another skill" button, Save (calls `TeamMemberService.AddMemberAsync` + `AddSkillAsync` for each row) with redirect to `/member/{id}`, Cancel navigates to `/`
-- [ ] T044 [US2] Create `EditProfile.razor` page in `src/Skillscape.Web/Pages/EditProfile.razor` (`@page "/member/{Id:guid}/edit"`): pre-loads member + skills, renders existing skills as `SkillEntryRow` (removable), allows adding new rows, Save persists all changes, Cancel returns to `/member/{Id}`, not-found guard redirects to `/`
-- [ ] T045 [US2] Implement duplicate skill prevention in `AddMember.razor` and `EditProfile.razor`: surface a `MudSnackbar` warning ("You've already added this skill") when `AddSkillAsync` returns a duplicate conflict
+- [x] T037 [US2] Implement `SkillService` in `src/Skillscape.Core/Services/SkillService.cs`: `FindOrCreateAsync` (normalise → lookup → create), `GetAutocompleteSuggestionsAsync` (prefix search on `Skill.Name`); add XML doc comments
+- [x] T038 [US2] Add `AddMemberAsync`, `AddSkillAsync`, `RemoveSkillAsync`, `UpdateSkillProficiencyAsync` to `src/Skillscape.Core/Services/TeamMemberService.cs`; add XML doc comments
+- [x] T039 [US2] Register `SkillService` as scoped in `src/Skillscape.Web/Program.cs`
+- [x] T040 [P] [US2] Create `SkillAutocomplete` component in `src/Skillscape.Web/Components/Skills/SkillAutocomplete.razor`: wraps `MudAutocomplete<string>` with async `SearchFunc` calling `SkillService.GetAutocompleteSuggestionsAsync`; emits `EventCallback<string>` on selection; supports free-text entry for novel skill names
+- [x] T041 [P] [US2] Create `ProficiencySelect` component in `src/Skillscape.Web/Components/Skills/ProficiencySelect.razor`: `MudSelect<Proficiency>` bound to a `Proficiency` value; emits `EventCallback<Proficiency>` on change
+- [x] T042 [P] [US2] Create `SkillEntryRow` component in `src/Skillscape.Web/Components/Skills/SkillEntryRow.razor`: combines `SkillAutocomplete` + `ProficiencySelect` + category select + optional BusinessApplication field + remove button; used in both Add and Edit forms
+- [x] T043 [US2] Create `AddMember.razor` page in `src/Skillscape.Web/Pages/AddMember.razor` (`@page "/member/new"`): name field with validation, removable `SkillEntryRow` components, "Add another skill" button, Save (pass all rows to `TeamMemberService.AddMemberAsync` to apply the `AddSkillAsync` rules atomically) with redirect to `/member/{id}`, Cancel navigates to `/`
+- [x] T044 [US2] Create `EditProfile.razor` page in `src/Skillscape.Web/Pages/EditProfile.razor` (`@page "/member/{Id:guid}/edit"`): pre-loads member + skills, renders existing skills as `SkillEntryRow` (removable), allows adding new rows, Save persists all changes, Cancel returns to `/member/{Id}`, not-found guard redirects to `/`
+- [x] T045 [US2] Prevent duplicate skills in the shared `ProfileForm` for `AddMember.razor` and `EditProfile.razor`. Show a `MudSnackbar` warning ("You've already added this skill") when a normalized name repeats or the member service reports a duplicate.
 
-**Checkpoint**: User Stories 1 and 2 both independently functional — member can be created and skills managed end-to-end
+**Local checkpoint** — The [profile walkthrough](quickstart.md#register-and-edit-a-profile)
+covers creation, autocomplete, duplicate feedback, editing and conflict
+recovery. Open directories reflect saved changes. Registration and editing
+share one form and one transaction per save. These checks record local
+verification. Hosted CI and author review remain required before merge.
 
 ---
 

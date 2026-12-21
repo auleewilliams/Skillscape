@@ -1,0 +1,91 @@
+@inject SkillService Skills
+
+<MudAutocomplete @ref="_input" T="string" Label="Skill name" aria-label="Skill name" aria-required="true"
+                 AdornmentAriaLabel="Toggle skill suggestions"
+                 Variant="Variant.Outlined" Margin="Margin.Dense" Text="@Value" TextChanged="TextChangedAsync"
+                 ValueChanged="SelectAsync" SearchFunc="SearchAsync" CoerceText="false" MinCharacters="1"
+                 MaxLength="@ProfileText.MaxLength" MaxItems="@SkillService.SuggestionLimit" ShowProgressIndicator Disabled="Disabled"
+                 Error="@(Error is not null)" ErrorText="@Error" />
+@if (_suggestionsFailed)
+{
+    <p class="field-note" role="status">Suggestions are unavailable. You can still type a skill name.</p>
+}
+
+@code {
+    private MudAutocomplete<string> _input = null!;
+    private IReadOnlyList<Skill> _suggestions = [];
+    private bool _suggestionsFailed;
+
+    /// <summary>Current free text, including names that are new to the catalog.</summary>
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    /// <summary>Reports typed text and the display name of a selected suggestion.</summary>
+    [Parameter]
+    public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>Reports the shared details of a chosen suggestion.</summary>
+    [Parameter]
+    public EventCallback<Skill> Selected { get; set; }
+
+    /// <summary>Names used by other rows of the same form.</summary>
+    [Parameter]
+    public IEnumerable<string> ExcludedNames { get; set; } = [];
+
+    /// <summary>Inline validation feedback for the name field.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+    /// <summary>Prevents changes during submission.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    internal ValueTask FocusAsync() => _input.FocusAsync();
+
+    private Task TextChangedAsync(string? text) => ValueChanged.InvokeAsync(text ?? "");
+
+    private async Task SelectAsync(string? name)
+    {
+        if (name is not null)
+        {
+            await ValueChanged.InvokeAsync(name);
+            if (_suggestions.FirstOrDefault(skill => skill.DisplayName == name) is { } skill)
+            {
+                await Selected.InvokeAsync(skill);
+            }
+        }
+    }
+
+    private async Task<IEnumerable<string>> SearchAsync(string? text, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var matches = await Skills.GetAutocompleteSuggestionsAsync(text, ExcludedNames, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return [];
+            }
+
+            _suggestions = matches;
+            _suggestionsFailed = false;
+            return matches.Select(skill => skill.DisplayName);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            return [];
+        }
+        catch (Exception)
+        {
+            _suggestions = [];
+            _suggestionsFailed = true;
+            return [];
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+}

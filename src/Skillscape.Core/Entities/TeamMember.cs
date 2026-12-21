@@ -55,14 +55,34 @@ public sealed class TeamMember
         return assignment;
     }
 
-    internal void RecordSkillChange(DateTimeOffset changedAt)
+    internal void UpdateDetails(string name, string? role, string? department)
+    {
+        var details = (ProfileText.Required(name), ProfileText.Optional(role), ProfileText.Optional(department));
+        if (details != (Name, Role, Department))
+        {
+            RecordChange();
+            (Name, Role, Department) = details;
+        }
+    }
+
+    internal void RemoveSkill(TeamMemberSkill assignment)
+    {
+        RecordChange();
+        _skills.Remove(assignment);
+        assignment.Skill.RemoveAssignment(assignment);
+    }
+
+    internal DateTimeOffset RecordChange()
     {
         if (IsArchived)
         {
-            throw new InvalidOperationException("Skills cannot be changed on an archived profile.");
+            throw new InvalidOperationException("An archived member cannot be edited.");
         }
 
-        UpdatedAt = changedAt;
+        // An edit must invalidate older forms even if two changes share a clock tick.
+        var now = DateTimeOffset.UtcNow;
+        UpdatedAt = now > UpdatedAt ? now : UpdatedAt.AddTicks(1);
+        return UpdatedAt;
     }
 
     /// <summary>Hides this member without deleting their profile or assignments.</summary>

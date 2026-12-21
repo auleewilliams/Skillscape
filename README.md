@@ -3,11 +3,14 @@
 Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
-[Milestone 03](https://github.com/auleewilliams/Skillscape/milestone/4) adds
-the read-only team directory. Browse active teammates, search by name or skill,
-and filter by category or a specific skill. Skill matches rank Expert first.
-Open a card to see all of that member’s skills. Registration and editing come
-in later milestones.
+Browse active teammates, search by name or skill, and filter by category or a
+specific skill. Skill matches rank Expert first.
+
+[Milestone 04](https://github.com/auleewilliams/Skillscape/milestone/5) adds
+registration and profile editing. Choose **Add Team Member** to register or
+open a member card and choose **Edit Profile**. Select a suggested skill or
+enter a new one, set proficiency and save. Open directories update
+automatically and keep their filters.
 
 ## Get started
 
@@ -24,7 +27,8 @@ dotnet run --project src/Skillscape.Web --no-build
 Open [https://localhost:7206](https://localhost:7206) to see the directory.
 The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
 A new database is empty. To try the filters and member cards, follow the
-[sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory).
+[sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
+and [profile walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
 database overrides, EF tooling, dependency audits and coverage.
 Keep the app on localhost and use synthetic data only while the

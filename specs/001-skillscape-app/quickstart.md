@@ -3,7 +3,8 @@
 The [application foundation](plan.md#application-foundation) includes a .NET 10
 Blazor Server host, MudBlazor components, domain entities and a SQLite schema.
 The [team directory](plan.md#team-directory-t018t029) supports browsing,
-search and filtering. Registration and editing come in later milestones.
+search and filtering. [Profile management](plan.md#self-managed-profiles-t030t045)
+supports registration and editing through a shared form.
 
 ## Get the code
 
@@ -26,9 +27,9 @@ dotnet sln Skillscape.sln list
 
 | Application project | Test project | Current checks |
 | --- | --- | --- |
-| [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Domain validation, assignment history, normalization, directory matching, ordering and paging |
-| [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | SQLite migrations, indexes, constraints, archive visibility, ranking and concurrent reads |
-| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, local assets, routes, interactive filters, paging and recovery |
+| [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Profile validation, skill matching, assignment changes, directory ranking and paging |
+| [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | SQLite migrations, constraints, archive visibility, concurrent reads and writes, rollback and catalog reuse |
+| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, routes, filters, paging, profile forms, autocomplete and recovery |
 
 ## Build and verify
 
@@ -74,9 +75,8 @@ If the certificate check fails, create a development certificate with
 Open [https://localhost:7206](https://localhost:7206) using the default
 [launch profile](../../src/Skillscape.Web/Properties/launchSettings.json).
 The **Team directory** page shows **Add the first team member** on an empty
-database. **Add Team Member** opens a read-only notice until T043 adds
-registration. An unknown URL returns a 404 page with a link home. Stop the
-host with Ctrl+C.
+database. **Add Team Member** opens the registration form. An unknown
+URL returns a 404 page with a link home. Stop the host with Ctrl+C.
 
 Keep the host on localhost and use synthetic data only
 until the [authentication and data protection conflict](../../docs/agent-workflow.md#known-document-conflicts)
@@ -104,7 +104,37 @@ scratch="$(mktemp -d)" &&
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
 4. Use Tab and Enter to open a member card. Check the skills and follow
-   **Back to directory**. Stop the host with Ctrl+C when finished.
+   **Back to directory**. Clear the filters. Keep the host running for the
+   profile walkthrough or stop it with Ctrl+C.
+
+## Register and edit a profile
+
+Use the [sample directory](#try-the-sample-directory) for existing suggestions.
+On an empty database, create the first skill by typing its name.
+
+1. Leave the directory open in one tab with a search for `Taylor Example`.
+   In another tab, open the directory and choose **Add Team Member**. Leave
+   the name blank and choose **Save** to check validation. Enter
+   `Taylor Example`, role `Analyst`, department `Delivery`.
+2. Type `pay` and choose **Payroll**. Check the Domain Knowledge category and
+   Example ERP application. Set proficiency to **Expert**.
+3. Choose **Add another skill**. Type ` payroll ` and try saving. The duplicate
+   warning should leave both rows in place. Change the new name to `Billing`,
+   select **Domain Knowledge**, enter `Example billing` as the business
+   application and save. The member entry and the first tab should show
+   both assignments without a manual refresh.
+4. Choose **Edit Profile**, remove Billing and choose **Cancel**. Both skills
+   should remain. Edit again, remove Billing, change Payroll to **Beginner**
+   and add **SQL** as **Expert**. Save, return to the directory and search
+   for `Taylor Example`. Check the two new levels and the absence of Billing.
+5. Open the same editor in two tabs. Save a change in one. A save in the
+   older tab should retain its draft and offer **Reload profile**. Copy any
+   edits you want to keep before reloading. Stop the host when finished.
+
+Different people can share a name. A warning invites you to distinguish them
+by role or department. Each skill row needs a name. Remove all rows to save
+a profile without skills. Removing an assignment keeps the shared catalog
+entry and other members' assignments intact.
 
 ## SQLite and migrations
 

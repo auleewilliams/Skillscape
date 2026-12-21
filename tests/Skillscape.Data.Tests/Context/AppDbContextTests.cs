@@ -57,7 +57,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
         var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_db.Database.GetDbConnection()).Options);
-        var service = new TeamMemberService(new TeamDirectoryReader(factory));
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
 
         var result = await service.GetActiveMembersAsync();
 
@@ -99,7 +99,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
         await _db.SaveChangesAsync();
         var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(_db.Database.GetDbConnection()).Options);
-        var service = new TeamMemberService(new TeamDirectoryReader(factory));
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
 
         var second = await service.BrowseAsync("sq", SkillCategory.Technical, page: 2, pageSize: 1);
         Assert.Equal(3, second.ActiveCount);
@@ -131,7 +131,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
             };
             var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
                 .UseSqlite(connection.ToString()).Options);
-            var service = new TeamMemberService(new TeamDirectoryReader(factory));
+            var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
             await using var writer = factory.CreateDbContext();
             await writer.Database.MigrateAsync();
             var member = new TeamMember("Example");
@@ -274,8 +274,48 @@ public sealed class AppDbContextTests : IAsyncLifetime
         Assert.Equal(assignment.LastUpdatedAt, saved.LastUpdatedAt);
         var profile = await _db.TeamMembers.AsNoTracking().SingleAsync();
         Assert.Equal(member.CreatedAt, profile.CreatedAt);
+        Assert.True(profile.UpdatedAt > member.UpdatedAt);
         Assert.Equal(saved.LastUpdatedAt, profile.UpdatedAt);
         Assert.Equal(1, await _db.Skills.CountAsync());
+    }
+
+    /// <summary>A newer proficiency change must survive a late save from a different context.</summary>
+    [Fact]
+    public async Task Direct_assignment_edits_check_the_loaded_profile_version()
+    {
+        await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var pending = await _db.TeamMemberSkills.SingleAsync();
+        await using var other = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var first = await other.TeamMemberSkills.SingleAsync();
+        first.UpdateProficiency(Proficiency.Expert);
+        await other.SaveChangesAsync();
+
+        pending.UpdateProficiency(Proficiency.Beginner);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _db.SaveChangesAsync());
+        _db.ChangeTracker.Clear();
+        var profile = await _db.TeamMembers.Include(m => m.Skills).SingleAsync();
+        var saved = Assert.Single(profile.Skills);
+        Assert.Equal(Proficiency.Expert, saved.Proficiency);
+        Assert.Equal(first.LastUpdatedAt, saved.LastUpdatedAt);
+        Assert.Equal(first.LastUpdatedAt, profile.UpdatedAt);
+    }
+
+    /// <summary>Skipping a required member read cannot bypass the profile's version and archive checks.</summary>
+    [Fact]
+    public async Task An_assignment_without_its_member_cannot_change_proficiency()
+    {
+        await InsertAssignmentAsync();
+        _db.ChangeTracker.Clear();
+        var assignment = await _db.Set<TeamMemberSkill>().SingleAsync();
+        var version = assignment.LastUpdatedAt;
+
+        Assert.Throws<InvalidOperationException>(() => assignment.UpdateProficiency(Proficiency.Expert));
+
+        Assert.Equal(Proficiency.Intermediate, assignment.Proficiency);
+        Assert.Equal(version, assignment.LastUpdatedAt);
+        Assert.False(_db.ChangeTracker.HasChanges());
     }
 
     /// <summary>A pending proficiency edit cannot overwrite history after another operation archives the member.</summary>
@@ -283,12 +323,12 @@ public sealed class AppDbContextTests : IAsyncLifetime
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Archive_prevents_stale_assignment_edits(bool includeMember, bool readHistoryBeforeSave)
+    public async Task Archive_prevents_stale_assignment_edits(bool loadThroughProfile, bool readHistoryBeforeSave)
     {
         var member = await InsertAssignmentAsync();
         _db.ChangeTracker.Clear();
-        var assignment = includeMember
-            ? await _db.TeamMemberSkills.Include(link => link.TeamMember).SingleAsync()
+        var assignment = loadThroughProfile
+            ? Assert.Single((await _db.TeamMembers.Include(m => m.Skills).SingleAsync()).Skills)
             : await _db.TeamMemberSkills.SingleAsync();
         var originalTime = assignment.LastUpdatedAt;
         assignment.UpdateProficiency(Proficiency.Expert);

@@ -97,24 +97,24 @@ public class TeamMemberTests
         Assert.Equal(archived, member.UpdatedAt);
     }
 
-    /// <summary>Archiving preserves the member's final set of skills and their declared levels.</summary>
+    /// <summary>A previously loaded assignment cannot be used to change an archived profile.</summary>
     [Fact]
-    public void Archived_skill_history_cannot_be_changed()
+    public void Archiving_protects_existing_levels_and_prevents_new_assignments()
     {
-        var member = new TeamMember("Former teammate");
-        var link = member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Intermediate);
-        var other = new Skill("Payroll", SkillCategory.DomainKnowledge);
+        var member = new TeamMember("Member");
+        var link = member.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Beginner);
+        var other = new Skill("Orders", SkillCategory.DomainKnowledge);
         var assigned = link.LastUpdatedAt;
         member.Archive();
         var archived = member.UpdatedAt;
 
         Assert.Throws<InvalidOperationException>(() => link.UpdateProficiency(Proficiency.Expert));
-        Assert.Throws<InvalidOperationException>(() => member.AssignSkill(other, Proficiency.Beginner));
+        Assert.Throws<InvalidOperationException>(() => member.AssignSkill(other, Proficiency.Intermediate));
 
         Assert.Equal(archived, member.UpdatedAt);
         Assert.Same(link, Assert.Single(member.Skills));
         Assert.Equal(assigned, link.LastUpdatedAt);
-        Assert.Equal(Proficiency.Intermediate, link.Proficiency);
+        Assert.Equal(Proficiency.Beginner, link.Proficiency);
         Assert.Empty(other.TeamMembers);
     }
 
@@ -152,7 +152,7 @@ public class TeamMemberTests
 
         link.UpdateProficiency(Proficiency.Expert);
         Assert.Equal(Proficiency.Expert, link.Proficiency);
-        Assert.True(link.LastUpdatedAt >= assigned);
+        Assert.True(link.LastUpdatedAt > assigned);
         Assert.Equal(link.LastUpdatedAt, first.UpdatedAt);
         Assert.Equal(other.LastUpdatedAt, second.UpdatedAt);
         Assert.Equal(Proficiency.Intermediate, other.Proficiency);
