@@ -4,7 +4,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<MudForm Class="profile-form" aria-label="Member profile" Disabled="_saving">
+<MudForm Class="profile-form" aria-label="Member profile" Disabled="IsWriting">
     @if (_saveError is not null)
     {
         <div @ref="_errorSummary" class="profile-error" tabindex="-1">
@@ -48,21 +48,28 @@
             @for (var i = 0; i < _rows.Count; i++)
             {
                 var row = _rows[i];
-                <SkillEntryRow @key="row" Draft="row" Number="@(i + 1)" Disabled="_saving"
+                <SkillEntryRow @key="row" Draft="row" Number="@(i + 1)" Disabled="IsWriting"
                                ExcludedNames="@_rows.Where(other => other != row).Select(other => other.Name)"
                                Remove="@(() => RemoveRowAsync(row))" />
             }
         }
         <MudButton @ref="_addSkill" Class="add-skill" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
-                   Disabled="_saving" OnClick="@(() => _rows.Add(new SkillDraft { FocusRequested = true }))">
+                   Disabled="IsWriting" OnClick="@(() => _rows.Add(new SkillDraft { FocusRequested = true }))">
             @(_rows.Count == 0 ? "Add a skill" : "Add another skill")
         </MudButton>
     </MudPaper>
 
     <div class="profile-actions">
-        <MudButton Href="@(Member is null ? "/" : $"/member/{Member.Id}")" Disabled="_saving">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="SaveAsync" Disabled="@(_saving || _conflict)"
-                   StartIcon="@Icons.Material.Outlined.Check">@(_saving ? "Saving…" : "Save")</MudButton>
+        @if (Member is not null && ConfirmArchive is not null)
+        {
+            <MudButton Color="Color.Error" Class="archive-member" StartIcon="@Icons.Material.Outlined.Archive"
+                       OnClick="ArchiveAsync" Disabled="@(IsWriting || _conflict)">
+                @(_submission == Submission.Archiving ? "Archiving…" : "Archive Member")
+            </MudButton>
+        }
+        <MudButton Href="@(Member is null ? "/" : $"/member/{Member.Id}")" Disabled="IsWriting">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="SaveAsync" Disabled="@(IsWriting || _conflict)"
+                   StartIcon="@Icons.Material.Outlined.Check">@(_submission == Submission.Saving ? "Saving…" : "Save")</MudButton>
     </div>
 </MudForm>
 
@@ -79,8 +86,12 @@
     private string? _nameError;
     private string? _nameNotice;
     private string? _saveError;
-    private bool _saving;
     private bool _conflict;
+    private Submission _submission;
+
+    private enum Submission { Idle, ConfirmingArchive, Archiving, Saving }
+    private bool IsWriting => _submission is Submission.Saving or Submission.Archiving;
+    private bool CanSubmit => _submission == Submission.Idle && !_conflict && !_lifetime.IsCancellationRequested;
 
     /// <summary>Profile to edit, or null when registering a new member.</summary>
     [Parameter]
@@ -89,6 +100,10 @@
     /// <summary>Discards a stale draft at the user's request and loads the latest version.</summary>
     [Parameter]
     public EventCallback Reload { get; set; }
+
+    /// <summary>Asks for explicit confirmation before archiving a saved profile. Omitted during registration.</summary>
+    [Parameter]
+    public Func<Task<bool>>? ConfirmArchive { get; set; }
 
     /// <inheritdoc />
     protected override void OnInitialized()
@@ -171,9 +186,27 @@
         }
     }
 
+    private async Task ArchiveAsync()
+    {
+        if (!CanSubmit || Member is null || ConfirmArchive is null)
+        {
+            return;
+        }
+
+        _submission = Submission.ConfirmingArchive;
+        if (!await ConfirmArchive() || _lifetime.IsCancellationRequested)
+        {
+            _submission = Submission.Idle;
+            return;
+        }
+
+        _saveError = null;
+        await CommitAsync(Submission.Archiving, () => Members.ArchiveMemberAsync(Member.Id, Member.UpdatedAt, _lifetime.Token));
+    }
+
     private async Task SaveAsync()
     {
-        if (_saving || _conflict)
+        if (!CanSubmit)
         {
             return;
         }
@@ -192,14 +225,23 @@
             return;
         }
 
-        _saving = true;
+        await CommitAsync(Submission.Saving, () =>
+        {
+            var skills = _rows.Select(row => row.ToInput()).ToArray();
+            return Member is null
+                ? Members.AddMemberAsync(_name, _role, _department, skills, _lifetime.Token)
+                : Members.UpdateMemberAsync(Member.Id, Member.UpdatedAt, _name, _role, _department, skills, _lifetime.Token);
+        });
+    }
+
+    private async Task CommitAsync(Submission operation, Func<Task<TeamMember>> persist)
+    {
+        _submission = operation;
+        StateHasChanged();
         TeamMember? saved = null;
         try
         {
-            var skills = _rows.Select(row => row.ToInput()).ToArray();
-            saved = Member is null
-                ? await Members.AddMemberAsync(_name, _role, _department, skills, _lifetime.Token)
-                : await Members.UpdateMemberAsync(Member.Id, Member.UpdatedAt, _name, _role, _department, skills, _lifetime.Token);
+            saved = await persist();
         }
         catch (Exception) when (_lifetime.IsCancellationRequested) { }
         catch (DuplicateSkillException)
@@ -218,18 +260,30 @@
         }
         catch (Exception)
         {
-            ShowError("We couldn’t save this profile. Your changes are still here. Please try again.");
+            ShowError(operation == Submission.Archiving
+                ? "We couldn’t archive this member. Your changes are still here. Please try again."
+                : "We couldn’t save this profile. Your changes are still here. Please try again.");
         }
 
         // A second click may already be queued while the browser is navigating away.
         if (saved is null)
         {
-            _saving = false;
+            _submission = Submission.Idle;
             return;
         }
 
         Updates.NotifySaved(saved.Id);
-        if (!_lifetime.IsCancellationRequested)
+        if (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (operation == Submission.Archiving)
+        {
+            Snackbar.Add("Member archived", Severity.Success, options => options.CloseAfterNavigation = false);
+            Navigation.NavigateTo("/", replace: true);
+        }
+        else
         {
             Navigation.NavigateTo($"/member/{saved.Id}");
         }

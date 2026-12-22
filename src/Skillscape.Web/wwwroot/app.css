@@ -571,12 +571,25 @@ a {
 
 .profile-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
     justify-content: flex-end;
 }
 
 .profile-actions .mud-button {
     min-width: 6.5rem;
+}
+
+.profile-actions .archive-member {
+    margin-inline-end: auto;
+}
+
+.archive-details {
+    overflow-wrap: anywhere;
+}
+
+.archive-details p + p:not(.member-details) {
+    margin-top: 1rem;
 }
 
 @media (max-width: 48rem) {
