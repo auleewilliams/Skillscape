@@ -26,6 +26,8 @@ public sealed class EditProfileTests : ProfileFormTestContext
         var prompt = ClickAsync(page, "Archive Member");
 
         var dialog = dialogs.WaitForElement("[role=dialog]");
+        var details = dialogs.Find("[role=dialog] [role=region][aria-label='Archive details']");
+        Assert.Equal("0", details.GetAttribute("tabindex"));
         Assert.Contains("Casey Example", dialog.TextContent);
         Assert.Contains("Analyst", dialog.TextContent);
         Assert.Contains("Operations", dialog.TextContent);

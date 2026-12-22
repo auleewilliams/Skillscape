@@ -67,9 +67,11 @@
                 @(_submission == Submission.Archiving ? "Archiving…" : "Archive Member")
             </MudButton>
         }
-        <MudButton Href="@(Member is null ? "/" : $"/member/{Member.Id}")" Disabled="IsWriting">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="SaveAsync" Disabled="@(IsWriting || _conflict)"
-                   StartIcon="@Icons.Material.Outlined.Check">@(_submission == Submission.Saving ? "Saving…" : "Save")</MudButton>
+        <div class="save-actions">
+            <MudButton Href="@(Member is null ? "/" : $"/member/{Member.Id}")" Disabled="IsWriting">Cancel</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="SaveAsync" Disabled="@(IsWriting || _conflict)"
+                       StartIcon="@Icons.Material.Outlined.Check">@(_submission == Submission.Saving ? "Saving…" : "Save")</MudButton>
+        </div>
     </div>
 </MudForm>
 

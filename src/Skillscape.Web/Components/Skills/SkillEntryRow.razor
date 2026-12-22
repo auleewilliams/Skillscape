@@ -20,7 +20,7 @@
         </div>
         <MudSelect T="SkillCategory" Label="Category" aria-label="Category" Variant="Variant.Outlined" Margin="Margin.Dense"
                    Error="@(!Enum.IsDefined(Draft.Category))" ErrorText="Choose a category."
-                   @bind-Value="Draft.Category" @bind-Value:after="CategoryChanged" Disabled="Disabled">
+                   @bind-Value="Draft.Category" @bind-Value:after="CategoryChanged" Disabled="Disabled" SelectionOnEnter>
             <MudSelectItem Value="SkillCategory.Technical">Technical</MudSelectItem>
             <MudSelectItem Value="SkillCategory.DomainKnowledge">Domain Knowledge</MudSelectItem>
         </MudSelect>

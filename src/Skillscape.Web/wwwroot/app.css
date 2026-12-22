@@ -2,6 +2,7 @@
     --ink: #142f43;
     --muted: #475f70;
     --accent: #00695f;
+    --focus: #0066b8;
     --border: #d6e2e6;
 }
 
@@ -145,7 +146,17 @@ main .mud-button {
     opacity: 1;
 }
 
-.directory-skill-options .mud-list-item-text {
+/* The popover and dialog providers render outside #app. Keep options legible as soon as the menu opens. */
+.mud-popover.mud-popover-open:has([role="listbox"]) {
+    transition-property: none;
+}
+
+[role="listbox"] .mud-selected-item {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+}
+
+[role="listbox"] .mud-list-item-text {
     overflow-wrap: anywhere;
     white-space: normal;
 }
@@ -373,8 +384,10 @@ a {
     transform: none;
 }
 
-#app :is(a, button, [role="button"], main, .profile-error):focus-visible, #blazor-error-ui a:focus-visible {
-    outline: 3px solid #0066b8;
+#app :is(a, button, [role="button"], main, .profile-error):focus-visible,
+[role="dialog"] :is(button, .archive-details):focus-visible,
+#blazor-error-ui a:focus-visible {
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 
@@ -569,7 +582,7 @@ a {
     margin-top: 0.75rem;
 }
 
-.profile-actions {
+.profile-actions, .save-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
@@ -584,7 +597,12 @@ a {
     margin-inline-end: auto;
 }
 
+.mud-dialog .archive-content {
+    display: flex;
+}
+
 .archive-details {
+    overflow: auto;
     overflow-wrap: anywhere;
 }
 

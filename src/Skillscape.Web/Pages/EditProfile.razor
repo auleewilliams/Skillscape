@@ -15,15 +15,17 @@
 else if (_profile.Member is { } member)
 {
     <ProfileForm @key="member" Member="member" Reload="LoadAsync" ConfirmArchive="ConfirmArchiveAsync" />
-    <MudDialog @ref="_archiveDialog" DefaultFocus="DefaultFocus.FirstChild" ContentClass="archive-details">
+    <MudDialog @ref="_archiveDialog" DefaultFocus="DefaultFocus.FirstChild" ContentClass="archive-content">
         <DialogContent>
-            <p><strong>@member.Name</strong></p>
-            @if (member.Role is not null || member.Department is not null)
-            {
-                <p class="member-details">@string.Join(" · ", new[] { member.Role, member.Department }.OfType<string>())</p>
-            }
-            <p>Archiving hides this member from the directory and search. Their saved profile and skills are kept.</p>
-            <p>You’ll lose any unsaved changes. You can’t undo this action in Skillscape.</p>
+            <div class="archive-details" role="region" aria-label="Archive details" tabindex="0">
+                <p><strong>@member.Name</strong></p>
+                @if (member.Role is not null || member.Department is not null)
+                {
+                    <p class="member-details">@string.Join(" · ", new[] { member.Role, member.Department }.OfType<string>())</p>
+                }
+                <p>Archiving hides this member from the directory and search. Their saved profile and skills are kept.</p>
+                <p>You’ll lose any unsaved changes. You can’t undo this action in Skillscape.</p>
+            </div>
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="@(() => _archiveDialog.CloseAsync(DialogResult.Cancel()))">Cancel</MudButton>

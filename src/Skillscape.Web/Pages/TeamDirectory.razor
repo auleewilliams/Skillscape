@@ -25,13 +25,13 @@
     <MudAutocomplete T="string" @ref="_searchField" Text="@State.Search" TextChanged="SearchAsync"
                      SearchFunc="SuggestSkillsAsync" ValueChanged="SelectSkillAsync" CoerceText="false"
                      DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
-                     MaxItems="@SkillService.SuggestionLimit" ListClass="directory-skill-options"
+                     MaxItems="@SkillService.SuggestionLimit"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                      AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
                      aria-label="Search by name or skill" Placeholder="Search by name or skill" />
     <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
-               Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-               aria-label="Filter by skill" Placeholder="@allSkillsLabel" ListClass="directory-skill-options">
+               Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
+               aria-label="Filter by skill" Placeholder="@allSkillsLabel">
         <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
         @foreach (var skill in skillNames)
         {
