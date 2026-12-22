@@ -29,7 +29,9 @@ dotnet run --project src/Skillscape.Web --no-build
 
 Open [https://localhost:7206](https://localhost:7206) to see the directory.
 The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
-A new database is empty. To try the filters and member cards, follow the
+In Development, an empty database starts with ten synthetic profiles.
+Set `SeedDevelopmentData=false` for an empty first run. To try the filters
+and member cards with a separate example, follow the
 [sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
 and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,

@@ -197,6 +197,10 @@ required before merge.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
+[Milestone 07](https://github.com/auleewilliams/Skillscape/milestone/8) follows
+the [archive and verification plan](plan.md#archive-and-verification-t056t064)
+and the [edit route contract](contracts/ui-routes.md#get-memberidedit).
+
 **Purpose**: Archive functionality, WCAG compliance verification, performance profiling, and final code quality pass.
 
 - [ ] T056 [P] Add `ArchivedAt (DateTimeOffset?)` field to `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`; add EF Core migration `AddArchivedAt`
@@ -279,7 +283,7 @@ T027 — MemberCard.razor
 3. + Phase 4 (US2) → members can self-register and manage skills ✅ demo
 4. + Phase 5 (US3) → full profile view ✅ demo
 5. + Phase 6 (US4) → skill-first expert finder ✅ demo
-6. + Phase 7 → polished, WCAG compliant, production-ready ✅
+6. + Phase 7 → archiving and local quality checks. The [access decision](checklists/requirements.md#access-policy) remains open.
 
 ### Parallel Team Strategy
 
@@ -298,7 +302,7 @@ Stories integrate cleanly since US3 (profile) is a read-only companion to US2's 
 - Constitution Principle II (TDD) is non-negotiable — every implementation phase is preceded by its test group
 - Each user story phase ends with a named checkpoint — stop and validate before proceeding
 - Commit after each logical group (e.g., after all US1 tests pass green, after each component)
-- Archive functionality (Phase 7) deliberately deferred — it is not required by any of the four user stories and can be delivered as a follow-on increment
+- Archive functionality (Phase 7) follows the four independently usable stories.
 
 ---
 

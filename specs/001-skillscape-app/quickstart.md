@@ -75,8 +75,9 @@ If the certificate check fails, create a development certificate with
 
 Open [https://localhost:7206](https://localhost:7206) using the default
 [launch profile](../../src/Skillscape.Web/Properties/launchSettings.json).
-The **Team directory** page shows **Add the first team member** on an empty
-database. **Add Team Member** opens the registration form. An unknown
+With a fresh database the Development host shows ten synthetic team members.
+Set `SeedDevelopmentData=false` before starting with an empty database to
+see **Add the first team member**. **Add Team Member** opens the registration form. An unknown
 URL returns a 404 page with a link home. Stop the host with Ctrl+C.
 
 Keep the host on localhost and use synthetic data only
@@ -182,8 +183,9 @@ The host applies pending [migrations](../../src/Skillscape.Data/Migrations/)
 before accepting requests. The default in [appsettings.json](../../src/Skillscape.Web/appsettings.json)
 is `Data Source=skillscape.db`. Relative file paths resolve from the Web
 content root. With the launch profile above, the database is
-`src/Skillscape.Web/skillscape.db`. Startup creates an empty schema on the
-first run and preserves existing rows on restart.
+`src/Skillscape.Web/skillscape.db`. Only Development seeds sample profiles,
+and only when both members (including archives) and skills are empty.
+Restarting preserves existing data.
 
 To start with a separate local database on a POSIX shell, choose a fresh
 temporary directory. Keep the directory if you need the database again.

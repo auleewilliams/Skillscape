@@ -58,12 +58,12 @@ exclude. Only skills held by active members can appear in suggestions.
 
 ## Archive visibility
 
-An archived member retains assignments and changes `IsArchived` and `UpdatedAt`.
+An archived member retains assignments and changes `IsArchived`, `ArchivedAt` and `UpdatedAt`.
 Apply [matching query filters](https://learn.microsoft.com/en-us/ef/core/querying/filters#query-filters-and-required-navigations)
 to members and their assignments. This keeps a direct query of the join table
 consistent with a query that includes the required member. The catalog remains
-shared. The initial schema has no archive timestamp or restore workflow. T056
-reserves an archive timestamp for a later migration.
+shared. T056 adds the [archive timestamp](data-model.md#teammember) to
+the initial schema. There is no restore workflow.
 
 ---
 

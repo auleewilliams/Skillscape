@@ -87,7 +87,8 @@ Build a browser-based internal web application that replaces a team skills Excel
   completions when the filter changes and keep the inputs available on errors.
 - Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
   The [sample directory](quickstart.md#try-the-sample-directory)
-  is a separate local example. Do not insert demo data at startup.
+  is a separate local example. Only [Development seeding](#archive-and-verification-t056t064)
+  may add samples at startup.
 
 ## Self-managed profiles (T030–T045)
 
@@ -158,6 +159,30 @@ and FR-012 on `t3/implement-milestone-6`. Follow the
 - Show the selected skill's level on every result card. Retain the selection
   if a profile update removes the last match, so the viewer can change or
   clear the search.
+
+## Archive and verification (T056–T064)
+
+[Milestone 07](https://github.com/auleewilliams/Skillscape/milestone/8) on
+`t3/implement-milestone-7` follows the four stories above and implements
+[FR-014](spec.md#functional-requirements). The [local data restrictions](#constitution-check)
+still apply.
+
+- Confirm archiving in the [editor](contracts/ui-routes.md#get-memberidedit).
+  Archive the saved profile, preserving assignments and ignoring unsaved form
+  fields. Use the existing transactional profile change and check the version
+  the editor loaded. Notify open views only once the change commits.
+- Add the nullable [archive timestamp](data-model.md#teammember) in a separate
+  migration. The original archive operation recorded its time in `UpdatedAt`
+  and protected the record from edits. Copy that value for existing archives.
+- T063 supersedes the earlier empty-start convention for Development only.
+  After migration, seed ten synthetic profiles together only if there are
+  **no** members (including archived members) and no catalog entries.
+  Allow `SeedDevelopmentData=false` for an empty walkthrough. Leave other
+  environments and the separate sample walkthrough unseeded.
+- Check Core and Data XML documentation, keyboard access, control names and
+  contrast. Measure the directory's actual paged operations on a migrated
+  SQLite file with 500 members and 10,000 assignments. Separate first-use
+  costs from repeated timings. Verify the quickstart from a fresh checkout.
 
 ## Project Structure
 

@@ -116,8 +116,10 @@ The [foundation design](../specs/001-skillscape-app/plan.md#application-foundati
 resolves the earlier conflicts over member IDs, persistence boundaries and
 context lifetime. Both member routes and the model use `Guid`. Keep EF in Data
 and the Web composition root. Use a factory-created context for each operation.
-The initial archive model retains assignments and has no restore workflow.
-T056 reserves `ArchivedAt` for a later migration.
+The [archive plan](../specs/001-skillscape-app/plan.md#archive-and-verification-t056t064)
+retains assignments and adds `ArchivedAt` in a separate migration.
+There is no restore workflow. Use `SeedDevelopmentData=false` when checking
+the empty directory with a fresh local database.
 
 ## Handoffs and reviews
 
