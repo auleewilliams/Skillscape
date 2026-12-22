@@ -3,9 +3,10 @@
 Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
-Browse active teammates, search by name or skill, and filter by category or a
-specific skill. Skill matches rank Expert first. Open a card to see the
-member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
+Browse active teammates, search by name or skill, and filter by category.
+Choose a suggested skill to [find everyone who knows it](specs/001-skillscape-app/quickstart.md#find-who-knows-a-skill).
+Results list experts first and highlight the matching proficiency on each card.
+Open a card to see the member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
 Skills are grouped under **Technical** and **Domain Knowledge**. Each skill
 shows a proficiency level and any associated business application.
 **Back to directory** restores your filters and page.
@@ -13,6 +14,9 @@ shows a proficiency level and any associated business application.
 Choose **Add Team Member** to register or **Edit Profile** on a member's
 profile to make changes. Select a suggested skill or enter a new one, set
 proficiency and save. Open directories and profiles update automatically.
+In the editor, [**Archive Member**](specs/001-skillscape-app/quickstart.md#archive-a-member)
+asks for confirmation before hiding the saved profile from browsing and
+search. It keeps the member's skills and history. There is no restore action.
 
 ## Get started
 
@@ -28,11 +32,14 @@ dotnet run --project src/Skillscape.Web --no-build
 
 Open [https://localhost:7206](https://localhost:7206) to see the directory.
 The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
-A new database is empty. To try the filters and member cards, follow the
+In Development, an empty database starts with ten synthetic profiles.
+Set `SeedDevelopmentData=false` for an empty first run. To try the filters
+and member cards with a separate example, follow the
 [sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
 and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
-database overrides, EF tooling, dependency audits and coverage.
+database overrides, EF tooling, dependency audits, coverage and
+[SQLite profiling](specs/001-skillscape-app/quickstart.md#profile-the-directory).
 Keep the app on localhost and use synthetic data only while the
 [authentication policy](docs/agent-workflow.md#known-document-conflicts) is unresolved.
 

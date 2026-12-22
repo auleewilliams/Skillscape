@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Skillscape.Core.Enums;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Models;
 using Skillscape.Data.Context;
@@ -14,8 +15,21 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
             .OrderBy(skill => skill.Name)
             .Select(skill => skill.DisplayName));
 
-    /// <summary>Compiles the directory's skill filter query without reading or caching any rows.</summary>
-    public static void PrepareSkillQuery(AppDbContext db) => _ = ActiveSkillNames(db);
+    private sealed record CardSkill(Guid MemberId, DirectorySkill Skill);
+
+    private static readonly Func<AppDbContext, Guid[], SkillCategory?, IAsyncEnumerable<CardSkill>> CardSkills =
+        EF.CompileAsyncQuery((AppDbContext db, Guid[] ids, SkillCategory? category) =>
+            db.TeamMemberSkills.Where(link => ids.Contains(link.TeamMemberId) &&
+                (category == null || link.Skill.Category == category))
+            .Select(link => new CardSkill(link.TeamMemberId, new DirectorySkill(
+                link.Skill.Name, link.Skill.DisplayName, link.Skill.Category, link.Proficiency, link.Skill.BusinessApplication))));
+
+    /// <summary>Compiles the skill selector and card projections without reading or caching any rows.</summary>
+    public static void PrepareSkillQuery(AppDbContext db)
+    {
+        _ = ActiveSkillNames(db);
+        _ = CardSkills(db, [], null);
+    }
 
     /// <inheritdoc />
     public async Task<DirectoryResult> ReadAsync(DirectoryQuery query, CancellationToken cancellationToken = default)
@@ -37,27 +51,22 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
     private static async Task<DirectoryResult> ReadPageAsync(
         AppDbContext db, DirectoryQuery query, CancellationToken cancellationToken)
     {
-        var candidates = await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken);
+        var candidates = query.SelectedSkill is null
+            ? await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken)
+            : await db.TeamMemberSkills.Where(query.MatchesSkill)
+                .OrderByDescending(link => link.Proficiency)
+                .Select(query.SkillCandidate).ToListAsync(cancellationToken);
+        // An exact search only reads holders. Distinguish no matches from an empty team.
+        var activeCount = query.SelectedSkill is null ? candidates.Count : await db.TeamMembers.CountAsync(cancellationToken);
         var skills = await ActiveSkillNames(db).ToListAsync(cancellationToken);
-        var page = query.SelectPage(candidates, skills);
+        var page = query.SelectPage(candidates, skills, activeCount);
         if (page.Members.Count == 0)
         {
             return page;
         }
 
         var ids = page.Members.Select(member => member.Id).ToArray();
-        var assignments = db.TeamMemberSkills.Where(link => ids.Contains(link.TeamMemberId));
-        if (query.Category.HasValue)
-        {
-            assignments = assignments.Where(link => link.Skill.Category == query.Category);
-        }
-
-        var rows = await assignments.Select(link => new
-        {
-            link.TeamMemberId,
-            Skill = new DirectorySkill(link.Skill.Name, link.Skill.DisplayName, link.Skill.Category,
-                link.Proficiency, link.Skill.BusinessApplication)
-        }).ToListAsync(cancellationToken);
-        return query.WithSkills(page, rows.ToLookup(row => row.TeamMemberId, row => row.Skill));
+        var rows = await CardSkills(db, ids, query.Category).ToListAsync(cancellationToken);
+        return query.WithSkills(page, rows.ToLookup(row => row.MemberId, row => row.Skill));
     }
 }

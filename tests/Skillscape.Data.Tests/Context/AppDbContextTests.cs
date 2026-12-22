@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Services;
@@ -26,7 +28,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
 
-    /// <summary>Preparing the selector only compiles its query. Fetching rows waits for a directory read.</summary>
+    /// <summary>Preparing selector and card queries must not touch the database.</summary>
     [Fact]
     public async Task Preparing_skill_query_does_not_open_a_database()
     {
@@ -116,6 +118,43 @@ public sealed class AppDbContextTests : IAsyncLifetime
         Assert.Equal("Zoë", Assert.Single((await service.BrowseAsync(skillName: "SQL", pageSize: 1)).Members).Name);
     }
 
+    /// <summary>Prepared card queries must use the current page IDs, category and saved assignments.</summary>
+    [Fact]
+    public async Task Prepared_cards_follow_page_size_filters_and_profile_changes()
+    {
+        TeamDirectoryReader.PrepareSkillQuery(_db);
+        var sql = new Skill("SQL", SkillCategory.Technical);
+        var payroll = new Skill("Payroll", SkillCategory.DomainKnowledge);
+        var members = new[] { new TeamMember("Alex"), new TeamMember("Blair"), new TeamMember("Casey") };
+        foreach (var member in members)
+        {
+            member.AssignSkill(sql, Proficiency.Intermediate);
+            member.AssignSkill(payroll, Proficiency.Beginner);
+        }
+
+        _db.TeamMembers.AddRange(members);
+        await _db.SaveChangesAsync();
+        var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
+
+        var first = await service.BrowseAsync(pageSize: 2);
+        Assert.Equal(["Alex", "Blair"], first.Members.Select(m => m.Name));
+        Assert.All(first.Members, member => Assert.Equal(2, member.Skills.Count));
+        var last = await service.BrowseAsync(category: SkillCategory.DomainKnowledge, page: 2, pageSize: 2);
+        var card = Assert.Single(last.Members);
+        Assert.Equal("Casey", card.Name);
+        Assert.Equal("Payroll", Assert.Single(card.Skills).DisplayName);
+
+        members[0].Archive();
+        members[2].Skills.Single(link => link.SkillId == sql.Id).UpdateProficiency(Proficiency.Expert);
+        await _db.SaveChangesAsync();
+        var updated = await service.BrowseAsync(category: SkillCategory.Technical, page: 2, pageSize: 2);
+        Assert.Equal(1, updated.Page);
+        Assert.Equal(["Blair", "Casey"], updated.Members.Select(m => m.Name));
+        Assert.Equal(Proficiency.Expert, Assert.Single(updated.Members[1].Skills).Proficiency);
+    }
+
     /// <summary>A read may run while a different connection has an uncommitted archive. Only committed changes are visible.</summary>
     [Fact]
     public async Task Directory_can_read_the_last_committed_profiles_while_a_writer_is_active()
@@ -183,6 +222,53 @@ public sealed class AppDbContextTests : IAsyncLifetime
             "IX_TeamMember_IsArchived",
             "IX_TeamMember_Name"
         ], indexes);
+    }
+
+    /// <summary>Upgrading a populated file uses the original archive time and leaves active profiles untouched.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddArchivedAt_preserves_history_from_the_initial_schema(bool useExportedScript)
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.MigrateAsync("InitialCreate");
+        var activeId = Guid.NewGuid();
+        var archivedId = Guid.NewGuid();
+        var skillId = Guid.NewGuid();
+        var created = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var archived = created.AddDays(1);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO TeamMember (Id, Name, IsArchived, CreatedAt, UpdatedAt) VALUES
+                ({activeId}, 'Active', 0, {created}, {created}),
+                ({archivedId}, 'Former', 1, {created}, {archived});
+            INSERT INTO Skill (Id, Name, DisplayName, Category, CreatedAt)
+                VALUES ({skillId}, 'sql', 'SQL', 1, {created});
+            INSERT INTO TeamMemberSkill (TeamMemberId, SkillId, Proficiency, LastUpdatedAt)
+                VALUES ({archivedId}, {skillId}, 3, {created});
+            """);
+
+        if (useExportedScript)
+        {
+            var script = db.GetService<IMigrator>().GenerateScript(fromMigration: "InitialCreate");
+            await db.Database.ExecuteSqlRawAsync(script);
+        }
+        else
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(), id => id.EndsWith("_AddArchivedAt", StringComparison.Ordinal));
+        var active = await db.TeamMembers.SingleAsync();
+        Assert.Equal(activeId, active.Id);
+        Assert.Null(active.ArchivedAt);
+        Assert.Equal(created, active.UpdatedAt);
+        var former = await db.TeamMembers.IgnoreQueryFilters().Include(m => m.Skills).SingleAsync(m => m.Id == archivedId);
+        Assert.Equal(archived, former.UpdatedAt);
+        Assert.Equal(archived, former.ArchivedAt);
+        var assignment = Assert.Single(former.Skills);
+        Assert.Equal((skillId, Proficiency.Expert, created), (assignment.SkillId, assignment.Proficiency, assignment.LastUpdatedAt));
     }
 
     /// <summary>Duplicate member names and separate levels for a shared skill survive a round trip.</summary>

@@ -47,6 +47,7 @@ public sealed class AddMemberTests : ProfileFormTestContext
     public async Task Name_is_required_and_cancel_returns_to_the_directory()
     {
         var page = Render<AddMember>();
+        Assert.DoesNotContain("Archive Member", page.Markup);
         await EnterAsync(page, "Name", "  ");
         await ClickAsync(page, "Save");
 

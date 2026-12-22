@@ -1,9 +1,11 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Models;
+using Skillscape.Web.Components.Directory;
 using Skillscape.Web.Components.Skills;
 using Skillscape.Web.Pages;
 
@@ -12,6 +14,118 @@ namespace Skillscape.Web.Tests.Pages;
 /// <summary>Exercise the edit route with existing profiles, unavailable profiles and failed saves.</summary>
 public sealed class EditProfileTests : ProfileFormTestContext
 {
+    /// <summary>Show the saved identity even with an invalid draft. Cancelling must leave the draft intact.</summary>
+    [Fact]
+    public async Task Archive_confirmation_identifies_the_saved_member_and_cancel_keeps_the_form()
+    {
+        Current = new TeamMember("Casey Example", "Analyst", "Operations");
+        Navigation.NavigateTo($"/member/{Current.Id}/edit");
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        await EnterAsync(page, "Name", "Unsaved");
+        var prompt = ClickAsync(page, "Archive Member");
+
+        var dialog = dialogs.WaitForElement("[role=dialog]");
+        var details = dialogs.Find("[role=dialog] [role=region][aria-label='Archive details']");
+        Assert.Equal("0", details.GetAttribute("tabindex"));
+        Assert.Contains("Casey Example", dialog.TextContent);
+        Assert.Contains("Analyst", dialog.TextContent);
+        Assert.Contains("Operations", dialog.TextContent);
+        Assert.Contains("unsaved", dialog.TextContent, StringComparison.OrdinalIgnoreCase);
+        AssertNoSave();
+        await ClickAsync(dialogs, "Cancel");
+        await prompt;
+
+        AssertNoSave();
+        Assert.False(Current.IsArchived);
+        Assert.Equal("Unsaved", page.Find("input[aria-label='Name']").GetAttribute("value"));
+        Assert.EndsWith($"/member/{Current.Id}/edit", Navigation.Uri);
+    }
+
+    /// <summary>Only a confirmed, committed archive refreshes viewers and returns to the directory.</summary>
+    [Fact]
+    public async Task Confirming_archives_only_saved_details_notifies_viewers_and_returns_to_the_directory()
+    {
+        Current = new TeamMember("Casey");
+        Current.AssignSkill(new Skill("SQL", SkillCategory.Technical), Proficiency.Expert);
+        Navigation.NavigateTo($"/member/{Current.Id}/edit");
+        var updates = new List<Guid>();
+        Services.GetRequiredService<DirectoryUpdates>().ProfileSaved += updates.Add;
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        await EnterAsync(page, "Name", "");
+        await page.InvokeAsync(() => page.Find("button[aria-label='Remove SQL']").ClickAsync(new()));
+        var prompt = ClickAsync(page, "Archive Member");
+        dialogs.WaitForElement("[role=dialog]");
+        AssertNoSave();
+        Assert.Empty(updates);
+        await ClickAsync(dialogs, "Archive Member");
+        await prompt;
+
+        Assert.True(Current.IsArchived);
+        Assert.Equal("Casey", Current.Name);
+        Assert.Equal(Proficiency.Expert, Assert.Single(Current.Skills).Proficiency);
+        Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal([Current.Id], updates);
+        Assert.Equal(Navigation.BaseUri, Navigation.Uri);
+        Notifications.WaitForAssertion(() => Assert.Contains("Member archived", Notifications.Find("[role=status]").TextContent));
+        Assert.NotNull(Notifications.Find("button[aria-label='Close']"));
+    }
+
+    /// <summary>While the write is pending, neither another archive nor Save can submit the draft.</summary>
+    [Fact]
+    public async Task Pending_archive_disables_writes_and_waits_for_commit_before_navigating()
+    {
+        Current = new TeamMember("Casey");
+        Navigation.NavigateTo($"/member/{Current.Id}/edit");
+        var pending = new TaskCompletionSource<TeamMember>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var dialogs = Render<MudDialogProvider>();
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        var prompt = ClickAsync(page, "Archive Member");
+        dialogs.WaitForElement("[role=dialog]");
+        await ClickAsync(dialogs, "Archive Member");
+
+        page.WaitForAssertion(() => Assert.Contains("Archiving", page.Markup));
+        Assert.All(page.FindAll(".profile-actions button"), button => Assert.True(button.HasAttribute("disabled")));
+        Assert.EndsWith($"/member/{Current.Id}/edit", Navigation.Uri);
+        Current.Archive();
+        pending.SetResult(Current);
+        await prompt;
+        Assert.Equal(Navigation.BaseUri, Navigation.Uri);
+        Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>Do not lose a draft or publish an update on a failed or stale archive.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failed_archive_keeps_the_draft_and_offers_recovery(bool conflict)
+    {
+        Current = new TeamMember("Casey");
+        Navigation.NavigateTo($"/member/{Current.Id}/edit");
+        var dialogs = Render<MudDialogProvider>();
+        var updates = new List<Guid>();
+        Services.GetRequiredService<DirectoryUpdates>().ProfileSaved += updates.Add;
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(conflict ? new ProfileConflictException() : new InvalidOperationException("private error"));
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        await EnterAsync(page, "Name", "Unsaved");
+        var prompt = ClickAsync(page, "Archive Member");
+        dialogs.WaitForElement("[role=dialog]");
+        await ClickAsync(dialogs, "Archive Member");
+        await prompt;
+
+        Assert.False(Current.IsArchived);
+        Assert.Empty(updates);
+        Assert.EndsWith($"/member/{Current.Id}/edit", Navigation.Uri);
+        Assert.DoesNotContain("private error", page.Markup);
+        Assert.Equal("Unsaved", page.Find("input[aria-label='Name']").GetAttribute("value"));
+        var alert = page.Find("[role=alert]");
+        Assert.Contains(conflict ? "Reload profile" : "try again", alert.TextContent);
+        Assert.Equal(conflict, page.FindAll("button").Single(b => b.TextContent.Trim() == "Archive Member").HasAttribute("disabled"));
+    }
+
     /// <summary>Populate all fields, then remove, modify and add assignments with a single Save.</summary>
     [Fact]
     public async Task Editing_rows_is_local_until_save_and_navigates_back_to_the_same_member()

@@ -31,6 +31,9 @@ public sealed class TeamMember
     /// <summary>Whether the member is hidden from the directory and searches.</summary>
     public bool IsArchived { get; private set; }
 
+    /// <summary>When the member was archived in UTC, or null while active.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
     /// <summary>When the member was created, in UTC.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -96,8 +99,8 @@ public sealed class TeamMember
     {
         if (!IsArchived)
         {
+            ArchivedAt = RecordChange();
             IsArchived = true;
-            UpdatedAt = DateTimeOffset.UtcNow;
         }
     }
 }

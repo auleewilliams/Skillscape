@@ -42,7 +42,8 @@ rollback, concurrent saves, archive protection and stale forms against
 isolated SQLite files. Put routable components in `src/Skillscape.Web/Pages/`.
 `MemberProfile.razor` owns the [full profile](../specs/001-skillscape-app/quickstart.md#view-a-member-profile)
 at `/member/{Id:guid}`. Keep the directory's filters and page scoped to the
-viewer's circuit. An open profile refreshes only when that member is saved.
+viewer's circuit. Open directories and the affected profile refresh after a
+save or [archive](../specs/001-skillscape-app/quickstart.md#archive-a-member) commits.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,
@@ -86,6 +87,9 @@ Use `Database.MigrateAsync()` in SQLite integration tests so schema changes
 exercise the actual migrations. Keep tests isolated from development data and
 never reset a database as a routine check. For business logic, use the
 quickstart's coverage command and check the number of executable lines.
+Run the [SQLite profiler](../specs/001-skillscape-app/quickstart.md#profile-the-directory)
+for changes to directory queries. Compare timings under similar conditions
+and record the machine, workload and any queries at or above 50 ms.
 
 ## Existing Spec Kit integration
 
@@ -116,8 +120,10 @@ The [foundation design](../specs/001-skillscape-app/plan.md#application-foundati
 resolves the earlier conflicts over member IDs, persistence boundaries and
 context lifetime. Both member routes and the model use `Guid`. Keep EF in Data
 and the Web composition root. Use a factory-created context for each operation.
-The initial archive model retains assignments and has no restore workflow.
-T056 reserves `ArchivedAt` for a later migration.
+The [archive plan](../specs/001-skillscape-app/plan.md#archive-and-verification-t056t064)
+retains assignments and adds `ArchivedAt` in a separate migration.
+There is no restore workflow. Use `SeedDevelopmentData=false` when checking
+the empty directory with a fresh local database.
 
 ## Handoffs and reviews
 

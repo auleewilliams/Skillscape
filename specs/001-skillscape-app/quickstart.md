@@ -5,7 +5,8 @@ Blazor Server host, MudBlazor components, domain entities and a SQLite schema.
 The [team directory](plan.md#team-directory-t018t029) supports browsing,
 search and filtering. [Member profiles](plan.md#member-profiles-t046t050)
 show every assignment. [Profile management](plan.md#self-managed-profiles-t030t045)
-supports registration and editing through a shared form.
+supports registration and editing through a shared form. The editor also
+lets you [archive the saved profile](#archive-a-member).
 
 ## Get the code
 
@@ -30,7 +31,7 @@ dotnet sln Skillscape.sln list
 | --- | --- | --- |
 | [Skillscape.Core](../../src/Skillscape.Core/) | [Skillscape.Core.Tests](../../tests/Skillscape.Core.Tests/) | Profile validation, skill matching, assignment changes, directory ranking and paging |
 | [Skillscape.Data](../../src/Skillscape.Data/) | [Skillscape.Data.Tests](../../tests/Skillscape.Data.Tests/) | SQLite migrations, constraints, archive visibility, concurrent reads and writes, rollback and catalog reuse |
-| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Host startup and restart, routes, filters, paging, full profiles, forms, autocomplete and recovery |
+| [Skillscape.Web](../../src/Skillscape.Web/) | [Skillscape.Web.Tests](../../tests/Skillscape.Web.Tests/) | Development seeding, restart, routes, filters, paging, full profiles, forms, archive confirmation and recovery |
 
 ## Build and verify
 
@@ -75,9 +76,10 @@ If the certificate check fails, create a development certificate with
 
 Open [https://localhost:7206](https://localhost:7206) using the default
 [launch profile](../../src/Skillscape.Web/Properties/launchSettings.json).
-The **Team directory** page shows **Add the first team member** on an empty
-database. **Add Team Member** opens the registration form. An unknown
-URL returns a 404 page with a link home. Stop the host with Ctrl+C.
+With a fresh database the Development host shows ten synthetic team members.
+**Add Team Member** opens the registration form. An unknown URL returns a
+404 page with a link home. Stop the host with Ctrl+C. To check **Add the
+first team member**, use the [empty database option](#sqlite-and-migrations).
 
 Keep the host on localhost and use synthetic data only
 until the [authentication and data protection conflict](../../docs/agent-workflow.md#known-document-conflicts)
@@ -88,7 +90,7 @@ is resolved.
 Stop any running host first. From the repository root, run these commands
 in a POSIX shell after the Debug build above. The optional [.NET 10 example](examples/DirectorySample.cs)
 creates a separate database in a temporary directory. It refuses to replace
-an existing file. The host never adds these examples at startup.
+an existing file. The Development seeder leaves this directory alone.
 
 ```sh
 scratch="$(mktemp -d)" &&
@@ -101,11 +103,31 @@ scratch="$(mktemp -d)" &&
    including two named Casey Example with different roles. Sam Example
    has no skills. Archived Example and the Legacy system skill stay hidden.
 2. Type `sQl`. After a 300 ms pause, three people appear with Zoë Example
-   first. Select **Domain Knowledge** to see the no-results state.
+   first. Press Escape to dismiss suggestions, then select **Domain Knowledge**
+   to see the no-results state.
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
 4. Clear the filters. Keep the host running for the profile walkthroughs
    or stop it with Ctrl+C.
+
+## Find who knows a skill
+
+Use the [sample directory](#try-the-sample-directory) to check
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7).
+
+1. Type `sq` in **Search by name or skill**. Choose **SQL** with Enter
+   or click the suggestion. The skill moves into the selector and the
+   search field clears.
+2. Check the highlighted SQL levels in order. Zoë Example is Expert,
+   Casey Example is Intermediate and Alex Example is Beginner.
+3. Type `cas` to narrow the SQL results to Casey. Clear just the text
+   field to see all three again. Select **Domain Knowledge** to see
+   the no-results message for SQL.
+4. Choose **Clear filters**, type `pay` and select **Payroll**.
+   The payroll manager appears first. Open the analyst's card to see
+   both Payroll and SQL. **Back to directory** restores the Payroll search.
+5. Clear the filters and type `Unknown skill`. Check for **No members
+   match your search**, then clear the filters again.
 
 ## View a member profile
 
@@ -149,12 +171,34 @@ On an empty database, create the first skill by typing its name.
    for `Taylor Example`. Check the two new levels and the absence of Billing.
 5. Open the same editor in two tabs. Save a change in one. A save in the
    older tab should retain its draft and offer **Reload profile**. Copy any
-   edits you want to keep before reloading. Stop the host when finished.
+   edits you want to keep before reloading. Keep the host running to try
+   archiving.
 
 Different people can share a name. A warning invites you to distinguish them
 by role or department. Each skill row needs a name. Remove all rows to save
 a profile without skills. Removing an assignment keeps the shared catalog
 entry and other members' assignments intact.
+
+## Archive a member
+
+Use the **Taylor Example** profile from the [editing walkthrough](#register-and-edit-a-profile).
+The app keeps archived data and has **no restore action**.
+
+1. Keep a directory search for `Taylor Example` open in one tab and the
+   full profile in another. Open **Edit Profile** in a third tab.
+2. Change the name without saving and choose **Archive Member**. Check that
+   the dialog identifies the saved profile. Escape or **Cancel** closes it,
+   preserving the draft and leaving the other tabs unchanged.
+3. Reopen the dialog. In the full profile tab, edit and save a change to
+   the department. Confirm the archive in the older tab. The conflict alert
+   should offer **Reload profile** and the member should still be active.
+4. Reload, check the saved department and choose **Archive Member** again.
+   Tab through the warning and **Cancel** to **Archive Member** and confirm.
+   Expect **Member archived** and a return to the directory. The other tabs
+   should show no matches and **Member not found** without a manual refresh.
+5. Search for SQL or Payroll. The original holders remain, and Taylor is
+   absent. Opening the old edit link takes you home with a **Member not
+   found** notice. Stop the host with Ctrl+C.
 
 ## SQLite and migrations
 
@@ -162,14 +206,18 @@ The host applies pending [migrations](../../src/Skillscape.Data/Migrations/)
 before accepting requests. The default in [appsettings.json](../../src/Skillscape.Web/appsettings.json)
 is `Data Source=skillscape.db`. Relative file paths resolve from the Web
 content root. With the launch profile above, the database is
-`src/Skillscape.Web/skillscape.db`. Startup creates an empty schema on the
-first run and preserves existing rows on restart.
+`src/Skillscape.Web/skillscape.db`. Only Development seeds sample profiles,
+and only when both members (including archives) and skills are empty.
+Restarting preserves existing data.
 
-To start with a separate local database on a POSIX shell, choose a fresh
-temporary directory. Keep the directory if you need the database again.
+To start with an empty database on a POSIX shell, use a fresh temporary
+directory and disable seeding for this run. Keep the directory and reuse
+the same settings to return to the database. Disabling seeding never removes
+existing records.
 
 ```sh
 scratch="$(mktemp -d)" &&
+  SeedDevelopmentData=false \
   ConnectionStrings__DefaultConnection="Data Source=$scratch/skillscape.db" \
   dotnet run --project src/Skillscape.Web --no-build
 ```
@@ -186,3 +234,20 @@ dotnet ef migrations script --project src/Skillscape.Data --startup-project src/
 
 Keep the tool version aligned with the EF packages. Never commit a database
 or its sidecar files, and never reset an existing database to verify startup.
+
+## Profile the directory
+
+From the repository root, run the [SQLite profiler](examples/DirectoryProfile.cs)
+on an otherwise idle machine.
+
+```sh
+dotnet run --file specs/001-skillscape-app/examples/DirectoryProfile.cs --configuration Release
+```
+
+The example creates and removes its own temporary SQLite file with 500
+synthetic members and 20 skills per member. It exercises the directory,
+name search, category filter and exact skill search with the UI page size.
+It checks the result counts and exits unsuccessfully if a SQLite read takes
+50 ms or more. The first call and repeat times include EF and application
+work. See the [local measurements](checklists/milestone-07.md#sqlite-profiling)
+for the timing method and limitations.

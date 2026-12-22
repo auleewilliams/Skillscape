@@ -1,14 +1,27 @@
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Interfaces;
+using Skillscape.Core.Models;
 
 namespace Skillscape.Core.Services;
 
-/// <summary>Matches free-text skill names to the team's shared catalog.</summary>
-public sealed class SkillService(ISkillCatalog catalog)
+/// <summary>Matches skill names to the shared catalog and finds active members with those skills.</summary>
+public sealed class SkillService(ISkillCatalog catalog, ITeamDirectoryReader directory)
 {
     /// <summary>Maximum number of choices shown for one prefix.</summary>
     public const int SuggestionLimit = 10;
+
+    /// <summary>
+    /// Finds active members with the exact normalized skill, highest proficiency first.
+    /// Optional text and category filters narrow the matches before paging.
+    /// </summary>
+    public Task<DirectoryResult> FindMembersBySkillAsync(string skillName, string? search = null,
+        SkillCategory? category = null, int page = 1, int pageSize = int.MaxValue, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(skillName);
+        var query = new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize);
+        return directory.ReadAsync(query, cancellationToken);
+    }
 
     /// <summary>Reuses the original spelling and details of an existing skill, or creates it once.</summary>
     public Task<Skill> FindOrCreateAsync(string displayName, SkillCategory category, string? businessApplication = null,

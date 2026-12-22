@@ -14,7 +14,12 @@
     [Parameter, EditorRequired]
     public required DirectorySkill Skill { get; set; }
 
-    private string ChipClass => Skill.Category == SkillCategory.Technical
-        ? "skill-chip skill-technical"
-        : "skill-chip skill-domain";
+    /// <summary>Emphasizes the proficiency used to rank an exact search result.</summary>
+    [Parameter]
+    public bool IsMatch { get; set; }
+
+    private string ChipClass => MudBlazor.Utilities.CssBuilder.Default("skill-chip")
+        .AddClass(Skill.Category == SkillCategory.Technical ? "skill-technical" : "skill-domain")
+        .AddClass("skill-match", IsMatch)
+        .Build();
 }

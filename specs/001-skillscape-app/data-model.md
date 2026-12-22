@@ -2,7 +2,7 @@
 
 **Project:** Skillscape  
 **Stack:** ASP.NET Core 10, Blazor Server, Entity Framework Core 10 + SQLite  
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-22
 
 ---
 
@@ -46,6 +46,7 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
 | `Role` | `string?` | Optional, max 200 chars — disambiguates people with the same name |
 | `Department` | `string?` | Optional, max 200 chars — disambiguates people with the same name |
 | `IsArchived` | `bool` | Default `false`; soft-delete flag |
+| `ArchivedAt` | `DateTimeOffset?` | UTC time of the first archive, null for active members |
 | `CreatedAt` | `DateTimeOffset` | Set on insert, never modified |
 | `UpdatedAt` | `DateTimeOffset` | Updated on every change |
 
@@ -60,7 +61,7 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
   and levels preserves their timestamps. A proficiency change advances the
   member and assignment timestamps together, including when the assignment
   was loaded directly. A stale save must leave both records intact.
-- Archiving sets `IsArchived = true` and updates `UpdatedAt`. Application code archives members. The physical cascade rule applies only to a database delete.
+- Archiving sets `IsArchived = true` and advances `UpdatedAt` and `ArchivedAt` together. Repeated requests preserve both timestamps. The physical cascade rule applies only to a database delete.
 
 ---
 
@@ -156,7 +157,8 @@ input before persistence, including the 200-character limit. SQLite constraints
 backstop required text, lengths, valid enum values and the category restriction
 on business applications. The application creates IDs and UTC timestamps.
 The initial schema uses `IsArchived` and `UpdatedAt`. T056 adds `ArchivedAt`
-in a separate, later migration.
+in the `AddArchivedAt` migration. For existing archives, `UpdatedAt` records
+the final archive operation and supplies the timestamp.
 
 ## State Transitions
 
@@ -176,6 +178,6 @@ in a separate, later migration.
 **Transition rules**
 
 - All new `TeamMember` records start in the **Active** state (`IsArchived = false`).
-- Archiving sets `IsArchived = true` and updates `UpdatedAt`. No data is deleted.
+- The editor checks the loaded version before archiving. No data is deleted.
 - There is no restore/unarchive workflow defined in the current spec; the flag is a bool to allow for it if needed.
 - Archived members' `TeamMemberSkill` rows are retained to preserve historical data integrity.

@@ -14,7 +14,25 @@
 }
 else if (_profile.Member is { } member)
 {
-    <ProfileForm @key="member" Member="member" Reload="LoadAsync" />
+    <ProfileForm @key="member" Member="member" Reload="LoadAsync" ConfirmArchive="ConfirmArchiveAsync" />
+    <MudDialog @ref="_archiveDialog" DefaultFocus="DefaultFocus.FirstChild" ContentClass="archive-content">
+        <DialogContent>
+            <div class="archive-details" role="region" aria-label="Archive details" tabindex="0">
+                <p><strong>@member.Name</strong></p>
+                @if (member.Role is not null || member.Department is not null)
+                {
+                    <p class="member-details">@string.Join(" · ", new[] { member.Role, member.Department }.OfType<string>())</p>
+                }
+                <p>Archiving hides this member from the directory and search. Their saved profile and skills are kept.</p>
+                <p>You’ll lose any unsaved changes. You can’t undo this action in Skillscape.</p>
+            </div>
+        </DialogContent>
+        <DialogActions>
+            <MudButton OnClick="@(() => _archiveDialog.CloseAsync(DialogResult.Cancel()))">Cancel</MudButton>
+            <MudButton Color="Color.Error" Variant="Variant.Filled" DropShadow="false"
+                       OnClick="@(() => _archiveDialog.CloseAsync(DialogResult.Ok(true)))">Archive Member</MudButton>
+        </DialogActions>
+    </MudDialog>
 }
 else
 {
@@ -24,6 +42,7 @@ else
 
 @code {
     private readonly ProfileLoader _profile = new();
+    private MudDialog _archiveDialog = null!;
 
     /// <summary>Identity of the member whose active profile should be edited.</summary>
     [Parameter]
@@ -33,6 +52,17 @@ else
     protected override Task OnParametersSetAsync() => LoadAsync();
 
     private Task LoadAsync() => _profile.LoadAsync(token => Members.GetMemberForEditAsync(Id, token));
+
+    private async Task<bool> ConfirmArchiveAsync()
+    {
+        var dialog = await _archiveDialog.ShowAsync("Archive member?", new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        });
+        return await dialog.Result is { Canceled: false, Data: true };
+    }
 
     /// <inheritdoc />
     protected override void OnAfterRender(bool firstRender)

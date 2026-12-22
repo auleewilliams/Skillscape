@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using Skillscape.Core.Interfaces;
 using Skillscape.Core.Services;
+using Skillscape.Data;
 using Skillscape.Data.Context;
 using Skillscape.Data.Repositories;
 using Skillscape.Web.Components;
@@ -44,6 +45,11 @@ var app = builder.Build();
 await using (var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync())
 {
     await db.Database.MigrateAsync();
+    if (app.Environment.IsDevelopment() && app.Configuration.GetValue("SeedDevelopmentData", true))
+    {
+        await DevelopmentDataSeeder.SeedIfEmptyAsync(db);
+    }
+
     TeamDirectoryReader.PrepareSkillQuery(db);
 }
 

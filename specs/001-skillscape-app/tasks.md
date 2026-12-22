@@ -168,38 +168,57 @@ usable. Hosted CI and author review remain required before merge.
 
 ## Phase 6: User Story 4 — Find Who Knows a Specific Skill (Priority: P4)
 
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7) follows
+the [expert finder design](plan.md#expert-finder-t051t055) and
+[directory contract](contracts/ui-routes.md#get-).
+
 **Goal**: A visitor can search by skill name from the team directory and see all members who have that skill, ordered by proficiency (Expert first).
 
-**Independent Test**: Enter a skill name in the search field on `/`; verify results show only members with that skill; verify results are ordered Expert → Intermediate → Beginner; verify "no results" message shown for unknown skill.
+**Independent Test**: Type a skill name on `/` and choose its suggestion. Verify that only members with that skill appear, ordered Expert → Intermediate → Beginner. Verify the no-results message for an unknown skill.
 
 ### Tests for User Story 4 ⚠️ Write FIRST — confirm RED before implementing
 
-- [ ] T051 [P] [US4] Write unit tests for `SkillService.FindMembersBySkillAsync` (returns members with matching skill, ordered by Proficiency descending, excludes archived) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
-- [ ] T052 [P] [US4] Write integration test confirming proficiency ordering in SQLite query in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
-- [ ] T053 [P] [US4] Write bUnit component test for skill-search mode in `TeamDirectory.razor`: results ordered correctly, no-results message shown in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
+- [x] T051 [P] [US4] Write unit tests for `SkillService.FindMembersBySkillAsync` (returns members with matching skill, ordered by Proficiency descending, excludes archived) in `tests/Skillscape.Core.Tests/Services/SkillServiceTests.cs`
+- [x] T052 [P] [US4] Write integration test confirming proficiency ordering in SQLite query in `tests/Skillscape.Data.Tests/Services/SkillServiceIntegrationTests.cs`
+- [x] T053 [P] [US4] Write bUnit component test for skill-search mode in `TeamDirectory.razor`: results ordered correctly, no-results message shown in `tests/Skillscape.Web.Tests/Pages/TeamDirectoryTests.cs`
 
 ### Implementation for User Story 4
 
-- [ ] T054 [US4] Add `FindMembersBySkillAsync(string skillName)` to `src/Skillscape.Core/Services/SkillService.cs`: normalise input, query `TeamMemberSkill` joined to `Skill` by normalised name, order by `Proficiency` descending, exclude archived members; add XML doc comments
-- [ ] T055 [US4] Add skill-search mode to `TeamDirectory.razor`: when search input matches an exact skill name (detected by selecting from autocomplete suggestions), switch to skill-search results showing member cards with proficiency label, ordered Expert → Intermediate → Beginner; "no results" message when skill has no members
+- [x] T054 [US4] Add `FindMembersBySkillAsync(string skillName)` to `src/Skillscape.Core/Services/SkillService.cs`: normalise input, query `TeamMemberSkill` joined to `Skill` by normalised name, order by `Proficiency` descending, exclude archived members; add XML doc comments
+- [x] T055 [US4] Add skill-search mode to `TeamDirectory.razor`: when search input matches an exact skill name (detected by selecting from autocomplete suggestions), switch to skill-search results showing member cards with proficiency label, ordered Expert → Intermediate → Beginner; "no results" message when skill has no members
 
-**Checkpoint**: All four user stories independently functional
+**Local checkpoint** — The [expert finder walkthrough](quickstart.md#find-who-knows-a-skill)
+covers exact selection, proficiency ordering, combined filters and no results.
+Tests also cover archive visibility, paging and changes to the last assignment.
+All four stories were checked locally. Hosted CI and author review remain
+required before merge.
 
 ---
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
+[Milestone 07](https://github.com/auleewilliams/Skillscape/milestone/8) follows
+the [archive and verification plan](plan.md#archive-and-verification-t056t064)
+and the [edit route contract](contracts/ui-routes.md#get-memberidedit).
+
 **Purpose**: Archive functionality, WCAG compliance verification, performance profiling, and final code quality pass.
 
-- [ ] T056 [P] Add `ArchivedAt (DateTimeOffset?)` field to `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`; add EF Core migration `AddArchivedAt`
-- [ ] T057 [P] Write unit tests for `TeamMemberService.ArchiveMemberAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T058 Implement `ArchiveMemberAsync(Guid id)` in `src/Skillscape.Core/Services/TeamMemberService.cs`: sets `IsArchived = true`, `ArchivedAt = DateTimeOffset.UtcNow`, updates `UpdatedAt`
-- [ ] T059 [P] Add "Archive Member" action to `EditProfile.razor` with `MudDialog` confirmation prompt; on confirm calls `ArchiveMemberAsync` and redirects to `/`
-- [ ] T060 [P] Apply XML documentation comments to all remaining public types and methods across `src/Skillscape.Core/` and `src/Skillscape.Data/` not yet documented
-- [ ] T061 [P] Review all Blazor components for WCAG 2.1 AA compliance: verify `aria-label` attributes on icon buttons, keyboard navigation on `MudAutocomplete` and `MudSelect`, colour contrast on `SkillChip` proficiency badges
-- [ ] T062 [P] Profile SQLite query performance: seed 500 `TeamMember` records with 20 skills each; run directory load, name search, category filter, and skill search queries; confirm all complete under 50ms
-- [ ] T063 [P] Add development data seeder: in `src/Skillscape.Web/Program.cs` under `if (app.Environment.IsDevelopment())`, seed 10 sample members with varied skills so the app starts with visible data locally
-- [ ] T064 Follow `specs/001-skillscape-app/quickstart.md` end-to-end in a fresh environment; fix any discrepancies found
+- [x] T056 [P] Add `ArchivedAt (DateTimeOffset?)` field to `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`; add EF Core migration `AddArchivedAt`
+- [x] T057 [P] Write unit tests for `TeamMemberService.ArchiveMemberAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T058 Implement `ArchiveMemberAsync(Guid id)` in `src/Skillscape.Core/Services/TeamMemberService.cs`: sets `IsArchived = true`, `ArchivedAt = DateTimeOffset.UtcNow`, updates `UpdatedAt`
+- [x] T059 [P] Add "Archive Member" action to `EditProfile.razor` with `MudDialog` confirmation prompt; on confirm calls `ArchiveMemberAsync` and redirects to `/`
+- [x] T060 [P] Apply XML documentation comments to all remaining public types and methods across `src/Skillscape.Core/` and `src/Skillscape.Data/` not yet documented
+- [x] T061 [P] Review all Blazor components for WCAG 2.1 AA compliance: verify `aria-label` attributes on icon buttons, keyboard navigation on `MudAutocomplete` and `MudSelect`, colour contrast on `SkillChip` proficiency badges
+- [x] T062 [P] Profile SQLite query performance: seed 500 `TeamMember` records with 20 skills each; run directory load, name search, category filter, and skill search queries; confirm all complete under 50ms
+- [x] T063 [P] Add development data seeder: in `src/Skillscape.Web/Program.cs` under `if (app.Environment.IsDevelopment())`, seed 10 sample members with varied skills so the app starts with visible data locally
+- [x] T064 Follow `specs/001-skillscape-app/quickstart.md` end-to-end in a fresh environment; fix any discrepancies found
+
+**Local checkpoint** — The [quickstart](quickstart.md#archive-a-member)
+covers cancellation, stale edits, confirmation and updates across tabs.
+The [verification record](checklists/milestone-07.md) includes SQLite
+upgrade checks, coverage, keyboard and contrast findings and query timings.
+Hosted CI and author review remain required before merge. The
+[access decision](checklists/requirements.md#access-policy) remains open.
 
 ---
 
@@ -271,7 +290,7 @@ T027 — MemberCard.razor
 3. + Phase 4 (US2) → members can self-register and manage skills ✅ demo
 4. + Phase 5 (US3) → full profile view ✅ demo
 5. + Phase 6 (US4) → skill-first expert finder ✅ demo
-6. + Phase 7 → polished, WCAG compliant, production-ready ✅
+6. + Phase 7 → archiving and local quality checks. The [access decision](checklists/requirements.md#access-policy) remains open.
 
 ### Parallel Team Strategy
 
@@ -290,7 +309,7 @@ Stories integrate cleanly since US3 (profile) is a read-only companion to US2's 
 - Constitution Principle II (TDD) is non-negotiable — every implementation phase is preceded by its test group
 - Each user story phase ends with a named checkpoint — stop and validate before proceeding
 - Commit after each logical group (e.g., after all US1 tests pass green, after each component)
-- Archive functionality (Phase 7) deliberately deferred — it is not required by any of the four user stories and can be delivered as a follow-on increment
+- Archive functionality (Phase 7) follows the four independently usable stories.
 
 ---
 

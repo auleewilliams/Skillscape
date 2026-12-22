@@ -346,6 +346,50 @@ public sealed class TeamMemberServiceTests
         Assert.Equal(2, member.Skills.Count);
     }
 
+    /// <summary>Archiving advances the version once without changing any saved member or skill details.</summary>
+    [Fact]
+    public async Task ArchiveMemberAsync_preserves_the_saved_profile_and_assignment_history()
+    {
+        var member = Member("Casey", "Analyst", "Operations", Payroll);
+        var version = member.UpdatedAt;
+        var assignment = Assert.Single(member.Skills);
+        var assigned = assignment.LastUpdatedAt;
+        var service = ForProfile(member);
+
+        var result = await service.ArchiveMemberAsync(member.Id);
+
+        Assert.Same(member, result);
+        Assert.True(member.IsArchived);
+        Assert.True(member.UpdatedAt > version);
+        Assert.Equal(member.UpdatedAt, member.ArchivedAt);
+        Assert.Equal(TimeSpan.Zero, member.ArchivedAt?.Offset);
+        Assert.Equal(("Casey", "Analyst", "Operations"), (member.Name, member.Role, member.Department));
+        Assert.Same(assignment, Assert.Single(member.Skills));
+        Assert.Equal((Proficiency.Expert, assigned), (assignment.Proficiency, assignment.LastUpdatedAt));
+        var archived = member.ArchivedAt;
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => service.ArchiveMemberAsync(member.Id));
+        Assert.Equal(archived, member.ArchivedAt);
+        Assert.Equal(archived, member.UpdatedAt);
+    }
+
+    /// <summary>Confirming an old version must not hide a newer profile, even when it has no skills.</summary>
+    [Fact]
+    public async Task ArchiveMemberAsync_requires_the_requested_active_member_and_checks_the_editor_version()
+    {
+        var member = Member("Casey");
+        var service = ForProfile(member);
+        var version = member.UpdatedAt;
+
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => service.ArchiveMemberAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<ProfileConflictException>(() => service.ArchiveMemberAsync(member.Id, version.AddTicks(-1)));
+        Assert.False(member.IsArchived);
+        Assert.Null(member.ArchivedAt);
+        Assert.Equal(version, member.UpdatedAt);
+
+        await service.ArchiveMemberAsync(member.Id, version);
+        Assert.True(member.IsArchived);
+    }
+
     /// <summary>Archived profiles behave exactly like missing profiles for both reads and writes.</summary>
     [Theory]
     [InlineData(true)]

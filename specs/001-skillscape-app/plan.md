@@ -27,9 +27,9 @@ Build a browser-based internal web application that replaces a team skills Excel
 | Principle | Status | Notes |
 |-----------|--------|-------|
 | I — Code Quality | PASS | XML docs on all domain types and public services; proficiency/category as enums (no magic strings); SRP enforced via layered architecture |
-| II — TDD (NON-NEGOTIABLE) | Verify | Write tests first. Require 80% coverage for business logic and SQLite integration tests for persistence. Hosted CI remains a merge gate. |
-| III — UX Consistency | Verify | Use MudBlazor. Check semantics and keyboard access as components are introduced. T061 covers the full accessibility review. |
-| IV — Performance | Target | The figures above are targets. T062 covers query profiling with directory data. |
+| II — TDD (NON-NEGOTIABLE) | Local checks passed | [Core coverage and SQLite integration tests](checklists/milestone-07.md#local-verification) meet the local requirements. Hosted CI remains a merge gate. |
+| III — UX Consistency | Reviewed locally | [T061](checklists/milestone-07.md#accessibility-review) covers control names, keyboard use, focus, reflow and contrast in Chromium. Full conformance remains unverified. |
+| IV — Performance | Measured locally | [T062](checklists/milestone-07.md#sqlite-profiling) met the SQLite target on the specified dataset. Other figures remain targets outside the tested conditions. |
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
@@ -65,8 +65,8 @@ Build a browser-based internal web application that replaces a team skills Excel
 - The [US1 acceptance scenarios](spec.md#user-story-1---browse-team-skills-directory-priority-p1)
   and FR-006 require searching for skill names as well as member names.
   [Directory controls](contracts/ui-routes.md#get-) combine partial text,
-  a single exact skill and a category. The specialized autocomplete and
-  expert finder in T051–T055 remain separate work.
+  a single exact skill and a category. The [expert finder](#expert-finder-t051t055)
+  uses the same controls and cards.
 - [T023's issue](https://github.com/auleewilliams/Skillscape/issues/26)
   proposed injecting the context into Core. That would introduce a cycle.
   The scoped `TeamMemberService` uses a reader defined in Core. The Data
@@ -78,7 +78,7 @@ Build a browser-based internal web application that replaces a team skills Excel
   paging. Only the resulting 12 cards need assignment details. The directory
   shows three skills per category initially, prioritizing matches, and can
   expand the remaining skills inline.
-- Prepare the shared skill selector query after migration to move compilation
+- Prepare the skill selector and card queries after migration to move compilation
   off the first page request. Each read still gets fresh results from its own
   SQLite snapshot. Yield before starting SQLite work so Blazor can render
   while the provider executes the queries.
@@ -87,7 +87,8 @@ Build a browser-based internal web application that replaces a team skills Excel
   completions when the filter changes and keep the inputs available on errors.
 - Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
   The [sample directory](quickstart.md#try-the-sample-directory)
-  is a separate local example. Do not insert demo data at startup.
+  is a separate local example. Only [Development seeding](#archive-and-verification-t056t064)
+  may add samples at startup.
 
 ## Self-managed profiles (T030–T045)
 
@@ -139,6 +140,49 @@ and FR-008 on `t3/implement-milestone-5`. Follow the
   page in the viewer's Blazor circuit when they open a profile and return.
   Load the complete profile independently of those filters. Refresh open
   views when that member is saved, leaving edit drafts alone.
+
+## Expert finder (T051–T055)
+
+[Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7) implements
+[US4](spec.md#user-story-4---find-who-knows-a-specific-skill-priority-p4)
+and FR-012 on `t3/implement-milestone-6`. Follow the
+[directory contract](contracts/ui-routes.md#get-) and the
+[local data restrictions](#constitution-check).
+
+- Keep the partial name and skill search from US1. Offer prefix suggestions
+  from the active skills already loaded for the selector. Choosing a suggestion
+  sets the exact skill filter and frees the text field for further refinement.
+- Use `SkillService.FindMembersBySkillAsync` and the directory reader for
+  exact searches. Look up the normalized skill name and order active
+  assignments by proficiency in SQLite. Keep the directory's name ordering
+  for ties, paging, category filters and profile links.
+- Show the selected skill's level on every result card. Retain the selection
+  if a profile update removes the last match, so the viewer can change or
+  clear the search.
+
+## Archive and verification (T056–T064)
+
+[Milestone 07](https://github.com/auleewilliams/Skillscape/milestone/8) on
+`t3/implement-milestone-7` follows the four stories above and implements
+[FR-014](spec.md#functional-requirements). The [local data restrictions](#constitution-check)
+still apply.
+
+- Confirm archiving in the [editor](contracts/ui-routes.md#get-memberidedit).
+  Archive the saved profile, preserving assignments and ignoring unsaved form
+  fields. Use the existing transactional profile change and check the version
+  the editor loaded. Notify open views only once the change commits.
+- Add the nullable [archive timestamp](data-model.md#teammember) in a separate
+  migration. The original archive operation recorded its time in `UpdatedAt`
+  and protected the record from edits. Copy that value for existing archives.
+- T063 supersedes the earlier empty-start convention for Development only.
+  After migration, seed ten synthetic profiles together only if there are
+  **no** members (including archived members) and no catalog entries.
+  Allow `SeedDevelopmentData=false` for an empty walkthrough. Leave other
+  environments and the separate sample walkthrough unseeded.
+- Check Core and Data XML documentation, keyboard access, control names and
+  contrast. Measure the directory's actual paged operations on a migrated
+  SQLite file with 500 members and 10,000 assignments. Separate first-use
+  costs from repeated timings. Verify the quickstart from a fresh checkout.
 
 ## Project Structure
 

@@ -58,12 +58,14 @@ using their role, department and unique profile link.
 
 **Key Interactions:**
 - Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
+- Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial name and skill matches.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
+- With an exact skill selected, identify it in the result summary and emphasize its proficiency on each card. Further text and category filters narrow those results.
 - If the catalog includes a skill called "All skills", label the reset option "All skills (no filter)" and keep the skill's original spelling.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
 - Page through 12 members at a time. Announce the new page and move focus to the results when paging. Changing filters returns to the first page without taking focus from the controls.
-- Refresh open directories after a profile save, keeping the viewer's filters and page when available.
+- Refresh open directories after a profile save or archive, keeping the viewer's filters and page when available.
 - Click a team member card/row — navigates to `/member/{id}`
 - "Add Team Member" button — navigates to `/member/new`
 
@@ -74,8 +76,8 @@ using their role, department and unique profile link.
 **Empty / Error States:**
 | Condition | Display |
 |---|---|
-| No team members exist yet | Friendly empty state with prompt to add the first member |
-| Search / filter returns no results | "No members match your search" message; retain current filter values |
+| No team members exist yet and no filters are active | Friendly empty state with prompt to add the first member |
+| Search / filter returns no results | "No members match your search" message, naming the exact skill if selected. Retain the filters even if the last holder removes the skill. |
 | Data load error | Inline error alert with a retry action |
 
 ---
@@ -136,7 +138,7 @@ Read-only view of a single team member's full skill profile.
   List all skills alphabetically within each section, with the original
   display name, optional business application and proficiency on each
   read-only chip.
-- Refresh the open profile after a save for this member on the same host.
+- Refresh the open profile after a save or archive for this member on the same host.
 - Back link — return to the directory with its filters and page in the same circuit.
 
 **Navigation:**
@@ -173,10 +175,15 @@ Edit an existing team member's profile — add new skills, remove existing skill
 - Skills input — type-ahead autocomplete; existing skills shown as removable chips; new skills can be added
 - Remove chip (×) — removes a skill from the member's profile
 - "Save" button — applies the same validation and duplicate warnings as registration and saves all changes together
+- "Archive Member" opens a confirmation dialog identifying the saved member.
+  Cancel or Escape keeps the draft. Confirmation hides the member from the
+  directory and search, retains the saved profile and skills and discards
+  unsaved edits. There is no restore action.
 - "Cancel" / breadcrumb back link — discards changes and returns to profile view
 
 **Navigation:**
 - On success → `/member/{id}` (same member's profile)
+- On confirmed archive → `/`
 - On cancel → `/member/{id}`
 
 **Empty / Error States:**
@@ -185,4 +192,5 @@ Edit an existing team member's profile — add new skills, remove existing skill
 | `id` not found or archived | Return to Team Directory and show "Member not found" |
 | Name cleared / blank | Inline validation error on the name field |
 | Save fails (server error) | Focus the error alert above the form and preserve unsaved edits for retry |
-| Concurrent edit conflict | Focus the alert, keep the draft and offer to reload the current profile |
+| Archive fails (server error) | Focus the alert, keep the draft and allow the user to try again |
+| Concurrent edit or archive of a stale version | Focus the alert, keep the draft and offer to reload the current profile |

@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Models;
@@ -28,7 +29,7 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         };
         _factory = new ContextFactory(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
         _members = new TeamMemberService(new TeamDirectoryReader(_factory), new MemberProfileStore(_factory));
-        _skills = new SkillService(new SkillCatalog(_factory));
+        _skills = new SkillService(new SkillCatalog(_factory), new TeamDirectoryReader(_factory));
     }
 
     /// <summary>Use the application's migrations, including its unique key and foreign keys.</summary>
@@ -43,6 +44,63 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
     {
         _directory.Delete(recursive: true);
         return Task.CompletedTask;
+    }
+
+    /// <summary>SQLite ranks the exact active assignments before paging, ignoring similar skills and names.</summary>
+    [Fact]
+    public async Task FindMembersBySkillAsync_orders_in_SQLite_and_preserves_the_selected_level_across_pages()
+    {
+        var sqlite = Sql with { DisplayName = "SQLite", Proficiency = Proficiency.Expert };
+        var beginner = await _members.AddMemberAsync("Alex", skills: [sqlite, Sql]);
+        var expert = await _members.AddMemberAsync("Zoë", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+        var intermediate = await _members.AddMemberAsync("Casey", skills: [Sql with { Proficiency = Proficiency.Intermediate }]);
+        await _members.AddMemberAsync("SQL", skills: [sqlite]);
+        var former = await _members.AddMemberAsync("Former", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+        await using var db = await _factory.CreateDbContextAsync();
+        (await db.TeamMembers.SingleAsync(m => m.Id == former.Id)).Archive();
+        await db.SaveChangesAsync();
+
+        var commands = new List<string>();
+        var factory = new ContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(db.Database.GetConnectionString())
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted]).Options);
+        var service = new SkillService(new SkillCatalog(factory), new TeamDirectoryReader(factory));
+        var first = await service.FindMembersBySkillAsync("  sQL ", pageSize: 2);
+
+        Assert.Contains(commands, sql => sql.Contains("ORDER BY") && sql.Contains("\"Proficiency\" DESC"));
+        Assert.Equal(4, first.ActiveCount);
+        Assert.Equal(3, first.MatchCount);
+        Assert.Equal([expert.Id, intermediate.Id], first.Members.Select(m => m.Id));
+        Assert.Equal([Proficiency.Expert, Proficiency.Intermediate], first.Members.Select(m => m.Skills[0].Proficiency));
+        var second = await _skills.FindMembersBySkillAsync("SQL", page: 2, pageSize: 2);
+        var last = Assert.Single(second.Members);
+        Assert.Equal(beginner.Id, last.Id);
+        Assert.Equal(("SQL", Proficiency.Beginner), (last.Skills[0].DisplayName, last.Skills[0].Proficiency));
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQ")).Members);
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQL", category: SkillCategory.DomainKnowledge)).Members);
+        var filtered = await _skills.FindMembersBySkillAsync("SQL", search: "ZOË", category: SkillCategory.Technical);
+        Assert.Equal(expert.Id, Assert.Single(filtered.Members).Id);
+    }
+
+    /// <summary>The catalog entry survives removal of the last assignment without returning its former holder.</summary>
+    [Fact]
+    public async Task FindMembersBySkillAsync_reflects_edits_and_reports_no_matches_after_the_last_removal()
+    {
+        var member = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        var skillId = Assert.Single(member.Skills).SkillId;
+        await _members.UpdateSkillProficiencyAsync(member.Id, skillId, Proficiency.Expert);
+        var updated = await _skills.FindMembersBySkillAsync("sql");
+        Assert.Equal(Proficiency.Expert, Assert.Single(Assert.Single(updated.Members).Skills).Proficiency);
+
+        await _members.RemoveSkillAsync(member.Id, skillId);
+        var empty = await _skills.FindMembersBySkillAsync("SQL");
+
+        Assert.Empty(empty.Members);
+        Assert.Empty(empty.SkillNames);
+        Assert.Equal(1, empty.ActiveCount);
+        Assert.Equal(0, empty.MatchCount);
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Equal(skillId, (await db.Skills.SingleAsync()).Id);
     }
 
     /// <summary>Case, extra whitespace, category and different members cannot create duplicate catalog entries.</summary>
@@ -246,17 +304,48 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
     public async Task Archived_members_are_unavailable_and_keep_their_skills()
     {
         var first = await _members.AddMemberAsync("Former", skills: [Sql]);
-        await using var db = await _factory.CreateDbContextAsync();
-        (await db.TeamMembers.SingleAsync()).Archive();
-        await db.SaveChangesAsync();
+        var archived = await _members.ArchiveMemberAsync(first.Id, first.UpdatedAt);
 
         Assert.Null(await _members.GetMemberProfileAsync(first.Id));
         Assert.Null(await _members.GetMemberForEditAsync(first.Id));
         await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.UpdateMemberAsync(first.Id, first.UpdatedAt, "Changed", null, null, []));
         await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.RemoveSkillAsync(first.Id, Assert.Single(first.Skills).SkillId));
+        await Assert.ThrowsAsync<MemberNotFoundException>(() => _members.ArchiveMemberAsync(first.Id));
         Assert.Empty(await _members.GetActiveMembersAsync());
-        Assert.Equal("Former", (await db.TeamMembers.IgnoreQueryFilters().AsNoTracking().SingleAsync()).Name);
-        Assert.Equal(first.Id, (await db.TeamMemberSkills.IgnoreQueryFilters().SingleAsync()).TeamMemberId);
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQL")).Members);
+        Assert.Empty(await _skills.GetAutocompleteSuggestionsAsync("sq"));
+        await using var db = await _factory.CreateDbContextAsync();
+        var history = await db.TeamMembers.IgnoreQueryFilters().Include(m => m.Skills).SingleAsync();
+        Assert.Equal("Former", history.Name);
+        Assert.True(history.IsArchived);
+        Assert.Equal(archived.UpdatedAt, history.ArchivedAt);
+        Assert.Equal(archived.UpdatedAt, history.UpdatedAt);
+        var original = Assert.Single(first.Skills);
+        var saved = Assert.Single(history.Skills);
+        Assert.Equal((original.SkillId, original.Proficiency, original.LastUpdatedAt),
+            (saved.SkillId, saved.Proficiency, saved.LastUpdatedAt));
+    }
+
+    /// <summary>Recheck the version in the write transaction and keep other holders of the same skill visible.</summary>
+    [Fact]
+    public async Task Archiving_rejects_stale_edits_and_hides_only_the_selected_member()
+    {
+        var first = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        var other = await _members.AddMemberAsync("Casey", skills: [Sql]);
+        var skillId = Assert.Single(first.Skills).SkillId;
+        var updated = await _members.UpdateSkillProficiencyAsync(first.Id, skillId, Proficiency.Expert);
+
+        await Assert.ThrowsAsync<ProfileConflictException>(() => _members.ArchiveMemberAsync(first.Id, first.UpdatedAt));
+        Assert.Equal(2, (await _skills.FindMembersBySkillAsync("SQL")).MatchCount);
+        await _members.ArchiveMemberAsync(first.Id, updated.UpdatedAt);
+
+        var visible = Assert.Single((await _skills.FindMembersBySkillAsync("SQL")).Members);
+        Assert.Equal(other.Id, visible.Id);
+        Assert.Equal(Proficiency.Beginner, Assert.Single(visible.Skills).Proficiency);
+        await using var db = await _factory.CreateDbContextAsync();
+        Assert.Equal(skillId, (await db.Skills.SingleAsync()).Id);
+        var retained = await db.TeamMemberSkills.IgnoreQueryFilters().SingleAsync(link => link.TeamMemberId == first.Id);
+        Assert.Equal(Proficiency.Expert, retained.Proficiency);
     }
 
     /// <summary>Only another active member should trigger the non-blocking duplicate name warning.</summary>

@@ -1,6 +1,7 @@
 @page "/"
 @implements IDisposable
 @inject TeamMemberService Members
+@inject SkillService Skills
 @inject DirectoryUpdates Updates
 @inject DirectoryState State
 
@@ -9,7 +10,7 @@
 <div class="directory-heading">
     <div>
         <h1>Team directory</h1>
-        <p>Find teammates by name, skill or area of expertise.</p>
+        <p>Search by name or choose a suggested skill to rank teammates by proficiency.</p>
     </div>
     <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
@@ -21,14 +22,16 @@
         ? $"{AllSkills} (no filter)" : AllSkills;
 }
 <MudPaper Class="directory-filters" Outlined Elevation="0" role="search" aria-label="Team directory">
-    <MudTextField T="string" @ref="_searchField" @bind-Value="State.Search" @bind-Value:after="FiltersChangedAsync"
-                  Immediate DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
-                  Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
-                  AdornmentIcon="@Icons.Material.Outlined.Search" aria-label="Search by name or skill"
-                  Placeholder="Search by name or skill" />
+    <MudAutocomplete T="string" @ref="_searchField" Text="@State.Search" TextChanged="SearchAsync"
+                     SearchFunc="SuggestSkillsAsync" ValueChanged="SelectSkillAsync" CoerceText="false"
+                     DebounceInterval="@SearchDelayMilliseconds" MaxLength="@ProfileText.MaxLength" Clearable
+                     MaxItems="@SkillService.SuggestionLimit"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+                     AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
+                     aria-label="Search by name or skill" Placeholder="Search by name or skill" />
     <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
-               Variant="Variant.Outlined" Margin="Margin.Dense" Clearable
-               aria-label="Filter by skill" Placeholder="@allSkillsLabel" ListClass="directory-skill-options">
+               Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
+               aria-label="Filter by skill" Placeholder="@allSkillsLabel">
         <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
         @foreach (var skill in skillNames)
         {
@@ -54,7 +57,7 @@ else if (_failed)
 {
     <MudAlert Severity="Severity.Error" role="alert">
         We couldn’t load the team directory. Please try again.
-        <MudButton OnClick="LoadAsync" Color="Color.Inherit">Retry</MudButton>
+        <MudButton OnClick="@(() => LoadAsync())" Color="Color.Inherit">Retry</MudButton>
     </MudAlert>
 }
 else if (_result is { } result)
@@ -62,7 +65,7 @@ else if (_result is { } result)
     @if (result.MatchCount == 0)
     {
         <MudPaper Outlined Elevation="0" Class="directory-empty" role="status">
-            @if (result.ActiveCount == 0)
+            @if (result.ActiveCount == 0 && !HasFilters)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.Groups" aria-hidden="true" />
                 <h2>Add the first team member</h2>
@@ -71,7 +74,7 @@ else if (_result is { } result)
             else
             {
                 <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
-                <h2>No members match your search</h2>
+                <h2>No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
                 <p>Try another name or skill, or clear your filters.</p>
             }
         </MudPaper>
@@ -80,7 +83,17 @@ else if (_result is { } result)
     {
         var pageCount = 1 + (result.MatchCount - 1) / PageSize;
         <p class="directory-count" role="status" tabindex="-1" @ref="_resultsHeading">
-            <span>@result.MatchCount @(result.MatchCount == 1 ? "member" : "members")</span>
+            <span>
+                @result.MatchCount @(result.MatchCount == 1 ? "member" : "members")
+                @if (State.Skill is { } skill)
+                {
+                    <text> with @skill</text>
+                    @if (result.MatchCount > 1)
+                    {
+                        <text> · Expert first</text>
+                    }
+                }
+            </span>
             @if (pageCount > 1)
             {
                 <span>Page @result.Page of @pageCount</span>
@@ -90,7 +103,7 @@ else if (_result is { } result)
             @foreach (var member in result.Members)
             {
                 <MudItem @key="member.Id" xs="12" sm="6" md="4">
-                    <MemberCard Member="member" />
+                    <MemberCard Member="member" SelectedSkill="@State.Skill" />
                 </MudItem>
             }
         </MudGrid>
@@ -107,7 +120,7 @@ else if (_result is { } result)
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
-    private MudTextField<string>? _searchField;
+    private MudAutocomplete<string> _searchField = null!;
     private ElementReference _resultsHeading;
     private bool _focusResults;
     private DirectoryResult? _result;
@@ -115,7 +128,7 @@ else if (_result is { } result)
     private bool _failed;
     private bool _disposed;
 
-    private bool HasFilters => !string.IsNullOrEmpty(State.Search) || State.Skill is not null || State.Category is not null;
+    private bool HasFilters => !string.IsNullOrWhiteSpace(State.Search) || State.Skill is not null || State.Category is not null;
 
     /// <inheritdoc />
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -154,23 +167,61 @@ else if (_result is { } result)
         }
     });
 
+    private Task<IEnumerable<string>> SuggestSkillsAsync(string? text, CancellationToken cancellationToken)
+    {
+        var prefix = text?.Trim();
+        if (string.IsNullOrEmpty(prefix) || _result is null || cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(Enumerable.Empty<string>());
+        }
+
+        return Task.FromResult(_result.SkillNames
+            .Where(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Take(SkillService.SuggestionLimit));
+    }
+
+    private Task SearchAsync(string? text)
+    {
+        text = string.IsNullOrEmpty(text) ? null : text;
+        if (text == State.Search)
+        {
+            return Task.CompletedTask;
+        }
+
+        State.Search = text;
+        return ApplyFiltersAsync(debounce: text is not null);
+    }
+
+    private async Task SelectSkillAsync(string? skill)
+    {
+        if (skill is null)
+        {
+            return;
+        }
+
+        State.Skill = skill;
+        State.Search = null;
+        await _searchField.ClearAsync();
+        await FiltersChangedAsync();
+    }
+
     private async Task ClearFiltersAsync()
     {
         State.Search = null;
         State.Skill = null;
         State.Category = null;
+        await _searchField.ClearAsync();
         await FiltersChangedAsync();
-        if (_searchField is not null)
-        {
-            await _searchField.FocusAsync();
-        }
+        await _searchField.FocusAsync();
     }
 
-    private Task FiltersChangedAsync()
+    private Task FiltersChangedAsync() => ApplyFiltersAsync(debounce: false);
+
+    private Task ApplyFiltersAsync(bool debounce)
     {
         _focusResults = false;
         State.Page = 1;
-        return LoadAsync();
+        return LoadAsync(debounce);
     }
 
     private Task ChangePageAsync(int page)
@@ -180,17 +231,31 @@ else if (_result is { } result)
         return LoadAsync();
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool debounce = false)
     {
         _pending?.Cancel();
         using var request = new CancellationTokenSource();
         _pending = request;
-        _loading = true;
-        _failed = false;
         try
         {
-            var result = await Members.BrowseAsync(State.Search, State.Category, State.Skill, State.Page, PageSize,
-                cancellationToken: request.Token);
+            if (debounce)
+            {
+                // Closing the suggestion menu cancels its timer, but the search text still applies.
+                await Task.Delay(SearchDelayMilliseconds, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+            }
+
+            _loading = true;
+            _failed = false;
+            if (debounce)
+            {
+                StateHasChanged();
+            }
+
+            var result = State.Skill is { } skill
+                ? await Skills.FindMembersBySkillAsync(skill, State.Search, State.Category, State.Page, PageSize, request.Token)
+                : await Members.BrowseAsync(State.Search, State.Category, page: State.Page, pageSize: PageSize,
+                    cancellationToken: request.Token);
             if (!request.IsCancellationRequested)
             {
                 _result = result;

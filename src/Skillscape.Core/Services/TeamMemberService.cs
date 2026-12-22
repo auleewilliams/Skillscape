@@ -76,15 +76,17 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         var entries = ValidateSkills(skills);
         return ChangeAsync(memberId, entries.Keys, (member, catalog) =>
         {
-            if (member.UpdatedAt != expectedUpdatedAt)
-            {
-                throw new ProfileConflictException();
-            }
-
             member.UpdateDetails(name, role, department);
             ApplySkills(member, entries, catalog);
-        }, cancellationToken);
+        }, cancellationToken, expectedUpdatedAt);
     }
+
+    /// <summary>Hides an active member and retains the saved profile and assignments. Editors supply the version they loaded.</summary>
+    /// <exception cref="MemberNotFoundException">The member is missing or already archived.</exception>
+    /// <exception cref="ProfileConflictException">The supplied version no longer matches the saved profile.</exception>
+    public Task<TeamMember> ArchiveMemberAsync(Guid id, DateTimeOffset? expectedUpdatedAt = null,
+        CancellationToken cancellationToken = default)
+        => ChangeAsync(id, [], (member, _) => member.Archive(), cancellationToken, expectedUpdatedAt);
 
     /// <summary>Assigns one skill without changing any existing assignment.</summary>
     /// <exception cref="DuplicateSkillException">The member already has the requested skill.</exception>
@@ -120,12 +122,18 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
     }
 
     private Task<TeamMember> ChangeAsync(Guid memberId, IReadOnlyCollection<string> names,
-        Action<TeamMember, IReadOnlyDictionary<string, Skill>> apply, CancellationToken cancellationToken)
+        Action<TeamMember, IReadOnlyDictionary<string, Skill>> apply, CancellationToken cancellationToken,
+        DateTimeOffset? expectedUpdatedAt = null)
         => profiles.SaveAsync(new ProfileChange(memberId, names, (member, catalog) =>
         {
             if (member is null || member.IsArchived || member.Id != memberId)
             {
                 throw new MemberNotFoundException();
+            }
+
+            if (expectedUpdatedAt.HasValue && member.UpdatedAt != expectedUpdatedAt)
+            {
+                throw new ProfileConflictException();
             }
 
             apply(member, catalog);

@@ -28,10 +28,14 @@ internal static class DirectorySamples
 
     internal static DirectoryResult Execute(DirectoryQuery query, params TeamMember[] members)
     {
-        var candidates = members.Select(query.Candidate.Compile()).ToArray();
-        var assignments = members.Where(member => !member.IsArchived).SelectMany(member => member.Skills).ToArray();
+        var active = members.Where(member => !member.IsArchived).ToArray();
+        var assignments = active.SelectMany(member => member.Skills).ToArray();
+        var candidates = query.SelectedSkill is null
+            ? members.Select(query.Candidate.Compile()).ToArray()
+            : members.SelectMany(member => member.Skills).Where(query.MatchesSkill.Compile())
+                .Select(query.SkillCandidate.Compile()).ToArray();
         var names = assignments.Select(link => link.Skill.DisplayName).Distinct().Order().ToArray();
-        var page = query.SelectPage(candidates, names);
+        var page = query.SelectPage(candidates, names, active.Length);
         var skills = assignments.Where(link => query.Category is null || link.Skill.Category == query.Category)
             .ToLookup(link => link.TeamMemberId, link => new DirectorySkill(link.Skill.Name, link.Skill.DisplayName,
                 link.Skill.Category, link.Proficiency, link.Skill.BusinessApplication));
