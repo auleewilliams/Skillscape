@@ -185,6 +185,43 @@ public sealed class AppDbContextTests : IAsyncLifetime
         ], indexes);
     }
 
+    /// <summary>Upgrading a populated file uses the original archive time and leaves active profiles untouched.</summary>
+    [Fact]
+    public async Task AddArchivedAt_preserves_history_from_the_initial_schema()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.MigrateAsync("InitialCreate");
+        var activeId = Guid.NewGuid();
+        var archivedId = Guid.NewGuid();
+        var skillId = Guid.NewGuid();
+        var created = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var archived = created.AddDays(1);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO TeamMember (Id, Name, IsArchived, CreatedAt, UpdatedAt) VALUES
+                ({activeId}, 'Active', 0, {created}, {created}),
+                ({archivedId}, 'Former', 1, {created}, {archived});
+            INSERT INTO Skill (Id, Name, DisplayName, Category, CreatedAt)
+                VALUES ({skillId}, 'sql', 'SQL', 1, {created});
+            INSERT INTO TeamMemberSkill (TeamMemberId, SkillId, Proficiency, LastUpdatedAt)
+                VALUES ({archivedId}, {skillId}, 3, {created});
+            """);
+
+        await db.Database.MigrateAsync();
+
+        Assert.Contains(await db.Database.GetAppliedMigrationsAsync(), id => id.EndsWith("_AddArchivedAt", StringComparison.Ordinal));
+        var active = await db.TeamMembers.SingleAsync();
+        Assert.Equal(activeId, active.Id);
+        Assert.Null(active.ArchivedAt);
+        Assert.Equal(created, active.UpdatedAt);
+        var former = await db.TeamMembers.IgnoreQueryFilters().Include(m => m.Skills).SingleAsync(m => m.Id == archivedId);
+        Assert.Equal(archived, former.UpdatedAt);
+        Assert.Equal(archived, former.ArchivedAt);
+        var assignment = Assert.Single(former.Skills);
+        Assert.Equal((skillId, Proficiency.Expert, created), (assignment.SkillId, assignment.Proficiency, assignment.LastUpdatedAt));
+    }
+
     /// <summary>Duplicate member names and separate levels for a shared skill survive a round trip.</summary>
     [Fact]
     public async Task Profiles_round_trip_with_their_own_identity_and_shared_skill()

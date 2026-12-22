@@ -20,6 +20,7 @@ public class TeamMemberTests
         Assert.Null(second.Role);
         Assert.Null(second.Department);
         Assert.False(first.IsArchived);
+        Assert.Null(first.ArchivedAt);
         Assert.Empty(first.Skills);
         Assert.NotEqual(default, first.CreatedAt);
         Assert.Equal(TimeSpan.Zero, first.CreatedAt.Offset);
@@ -93,8 +94,13 @@ public class TeamMemberTests
 
         member.Archive();
         var archived = member.UpdatedAt;
+        Assert.True(archived > assigned);
+        Assert.Equal(archived, member.ArchivedAt);
+        Assert.Equal(TimeSpan.Zero, member.ArchivedAt?.Offset);
         member.Archive();
         Assert.Equal(archived, member.UpdatedAt);
+        Assert.Equal(archived, member.ArchivedAt);
+        Assert.Equal(assigned, link.LastUpdatedAt);
     }
 
     /// <summary>A previously loaded assignment cannot be used to change an archived profile.</summary>
