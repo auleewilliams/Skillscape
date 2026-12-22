@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
 using Skillscape.Core.Services;
@@ -223,8 +225,10 @@ public sealed class AppDbContextTests : IAsyncLifetime
     }
 
     /// <summary>Upgrading a populated file uses the original archive time and leaves active profiles untouched.</summary>
-    [Fact]
-    public async Task AddArchivedAt_preserves_history_from_the_initial_schema()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AddArchivedAt_preserves_history_from_the_initial_schema(bool useExportedScript)
     {
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite("Data Source=:memory:").Options);
@@ -245,7 +249,15 @@ public sealed class AppDbContextTests : IAsyncLifetime
                 VALUES ({archivedId}, {skillId}, 3, {created});
             """);
 
-        await db.Database.MigrateAsync();
+        if (useExportedScript)
+        {
+            var script = db.GetService<IMigrator>().GenerateScript(fromMigration: "InitialCreate");
+            await db.Database.ExecuteSqlRawAsync(script);
+        }
+        else
+        {
+            await db.Database.MigrateAsync();
+        }
 
         Assert.Contains(await db.Database.GetAppliedMigrationsAsync(), id => id.EndsWith("_AddArchivedAt", StringComparison.Ordinal));
         var active = await db.TeamMembers.SingleAsync();

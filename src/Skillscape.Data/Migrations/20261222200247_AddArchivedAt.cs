@@ -18,7 +18,7 @@ namespace Skillscape.Data.Migrations
                 nullable: true);
 
             // Before this column existed, archiving was the last change to a member.
-            migrationBuilder.Sql("UPDATE TeamMember SET ArchivedAt = UpdatedAt WHERE IsArchived = 1");
+            migrationBuilder.Sql("UPDATE TeamMember SET ArchivedAt = UpdatedAt WHERE IsArchived = 1;");
         }
 
         /// <inheritdoc />
