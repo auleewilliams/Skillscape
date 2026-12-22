@@ -68,6 +68,8 @@ public sealed class EditProfileTests : ProfileFormTestContext
         Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal([Current.Id], updates);
         Assert.Equal(Navigation.BaseUri, Navigation.Uri);
+        Notifications.WaitForAssertion(() => Assert.Contains("Member archived", Notifications.Find("[role=status]").TextContent));
+        Assert.NotNull(Notifications.Find("button[aria-label='Close']"));
     }
 
     /// <summary>While the write is pending, neither another archive nor Save can submit the draft.</summary>

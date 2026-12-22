@@ -14,6 +14,7 @@ body {
     --mud-palette-text-secondary: var(--muted);
     --mud-palette-error: #ae2835;
     --mud-palette-error-darken: #901a29;
+    --mud-palette-success: var(--accent);
     --mud-palette-warning-text: var(--ink);
     --mud-palette-lines-default: var(--border);
     --mud-default-borderradius: 0.6rem;
@@ -389,6 +390,11 @@ a {
 #blazor-error-ui a:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
+}
+
+.mud-snackbar button:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -2px;
 }
 
 #blazor-error-ui {
