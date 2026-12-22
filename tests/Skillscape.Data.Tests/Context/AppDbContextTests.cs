@@ -26,7 +26,7 @@ public sealed class AppDbContextTests : IAsyncLifetime
     /// <summary>Disposes this test's isolated database.</summary>
     public Task DisposeAsync() => _db.DisposeAsync().AsTask();
 
-    /// <summary>Preparing the selector only compiles its query. Fetching rows waits for a directory read.</summary>
+    /// <summary>Preparing selector and card queries must not touch the database.</summary>
     [Fact]
     public async Task Preparing_skill_query_does_not_open_a_database()
     {
@@ -114,6 +114,43 @@ public sealed class AppDbContextTests : IAsyncLifetime
         Assert.Empty((await service.BrowseAsync("payroll", SkillCategory.Technical)).Members);
         Assert.Empty((await service.BrowseAsync(category: SkillCategory.DomainKnowledge, skillName: "SQL")).Members);
         Assert.Equal("Zoë", Assert.Single((await service.BrowseAsync(skillName: "SQL", pageSize: 1)).Members).Name);
+    }
+
+    /// <summary>Prepared card queries must use the current page IDs, category and saved assignments.</summary>
+    [Fact]
+    public async Task Prepared_cards_follow_page_size_filters_and_profile_changes()
+    {
+        TeamDirectoryReader.PrepareSkillQuery(_db);
+        var sql = new Skill("SQL", SkillCategory.Technical);
+        var payroll = new Skill("Payroll", SkillCategory.DomainKnowledge);
+        var members = new[] { new TeamMember("Alex"), new TeamMember("Blair"), new TeamMember("Casey") };
+        foreach (var member in members)
+        {
+            member.AssignSkill(sql, Proficiency.Intermediate);
+            member.AssignSkill(payroll, Proficiency.Beginner);
+        }
+
+        _db.TeamMembers.AddRange(members);
+        await _db.SaveChangesAsync();
+        var factory = new DirectoryContextFactory(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection()).Options);
+        var service = new TeamMemberService(new TeamDirectoryReader(factory), new MemberProfileStore(factory));
+
+        var first = await service.BrowseAsync(pageSize: 2);
+        Assert.Equal(["Alex", "Blair"], first.Members.Select(m => m.Name));
+        Assert.All(first.Members, member => Assert.Equal(2, member.Skills.Count));
+        var last = await service.BrowseAsync(category: SkillCategory.DomainKnowledge, page: 2, pageSize: 2);
+        var card = Assert.Single(last.Members);
+        Assert.Equal("Casey", card.Name);
+        Assert.Equal("Payroll", Assert.Single(card.Skills).DisplayName);
+
+        members[0].Archive();
+        members[2].Skills.Single(link => link.SkillId == sql.Id).UpdateProficiency(Proficiency.Expert);
+        await _db.SaveChangesAsync();
+        var updated = await service.BrowseAsync(category: SkillCategory.Technical, page: 2, pageSize: 2);
+        Assert.Equal(1, updated.Page);
+        Assert.Equal(["Blair", "Casey"], updated.Members.Select(m => m.Name));
+        Assert.Equal(Proficiency.Expert, Assert.Single(updated.Members[1].Skills).Proficiency);
     }
 
     /// <summary>A read may run while a different connection has an uncommitted archive. Only committed changes are visible.</summary>
