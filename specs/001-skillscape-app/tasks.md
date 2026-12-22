@@ -203,15 +203,22 @@ and the [edit route contract](contracts/ui-routes.md#get-memberidedit).
 
 **Purpose**: Archive functionality, WCAG compliance verification, performance profiling, and final code quality pass.
 
-- [ ] T056 [P] Add `ArchivedAt (DateTimeOffset?)` field to `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`; add EF Core migration `AddArchivedAt`
-- [ ] T057 [P] Write unit tests for `TeamMemberService.ArchiveMemberAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
-- [ ] T058 Implement `ArchiveMemberAsync(Guid id)` in `src/Skillscape.Core/Services/TeamMemberService.cs`: sets `IsArchived = true`, `ArchivedAt = DateTimeOffset.UtcNow`, updates `UpdatedAt`
-- [ ] T059 [P] Add "Archive Member" action to `EditProfile.razor` with `MudDialog` confirmation prompt; on confirm calls `ArchiveMemberAsync` and redirects to `/`
-- [ ] T060 [P] Apply XML documentation comments to all remaining public types and methods across `src/Skillscape.Core/` and `src/Skillscape.Data/` not yet documented
-- [ ] T061 [P] Review all Blazor components for WCAG 2.1 AA compliance: verify `aria-label` attributes on icon buttons, keyboard navigation on `MudAutocomplete` and `MudSelect`, colour contrast on `SkillChip` proficiency badges
-- [ ] T062 [P] Profile SQLite query performance: seed 500 `TeamMember` records with 20 skills each; run directory load, name search, category filter, and skill search queries; confirm all complete under 50ms
-- [ ] T063 [P] Add development data seeder: in `src/Skillscape.Web/Program.cs` under `if (app.Environment.IsDevelopment())`, seed 10 sample members with varied skills so the app starts with visible data locally
-- [ ] T064 Follow `specs/001-skillscape-app/quickstart.md` end-to-end in a fresh environment; fix any discrepancies found
+- [x] T056 [P] Add `ArchivedAt (DateTimeOffset?)` field to `TeamMember` entity in `src/Skillscape.Core/Entities/TeamMember.cs`; add EF Core migration `AddArchivedAt`
+- [x] T057 [P] Write unit tests for `TeamMemberService.ArchiveMemberAsync` in `tests/Skillscape.Core.Tests/Services/TeamMemberServiceTests.cs`
+- [x] T058 Implement `ArchiveMemberAsync(Guid id)` in `src/Skillscape.Core/Services/TeamMemberService.cs`: sets `IsArchived = true`, `ArchivedAt = DateTimeOffset.UtcNow`, updates `UpdatedAt`
+- [x] T059 [P] Add "Archive Member" action to `EditProfile.razor` with `MudDialog` confirmation prompt; on confirm calls `ArchiveMemberAsync` and redirects to `/`
+- [x] T060 [P] Apply XML documentation comments to all remaining public types and methods across `src/Skillscape.Core/` and `src/Skillscape.Data/` not yet documented
+- [x] T061 [P] Review all Blazor components for WCAG 2.1 AA compliance: verify `aria-label` attributes on icon buttons, keyboard navigation on `MudAutocomplete` and `MudSelect`, colour contrast on `SkillChip` proficiency badges
+- [x] T062 [P] Profile SQLite query performance: seed 500 `TeamMember` records with 20 skills each; run directory load, name search, category filter, and skill search queries; confirm all complete under 50ms
+- [x] T063 [P] Add development data seeder: in `src/Skillscape.Web/Program.cs` under `if (app.Environment.IsDevelopment())`, seed 10 sample members with varied skills so the app starts with visible data locally
+- [x] T064 Follow `specs/001-skillscape-app/quickstart.md` end-to-end in a fresh environment; fix any discrepancies found
+
+**Local checkpoint** — The [quickstart](quickstart.md#archive-a-member)
+covers cancellation, stale edits, confirmation and updates across tabs.
+The [verification record](checklists/milestone-07.md) includes SQLite
+upgrade checks, coverage, keyboard and contrast findings and query timings.
+Hosted CI and author review remain required before merge. The
+[access decision](checklists/requirements.md#access-policy) remains open.
 
 ---
 

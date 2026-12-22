@@ -24,8 +24,10 @@ Technical decisions for the Skillscape internal skills visibility web app (ASP.N
 
 Use EF Core 10 with SQLite, matching the .NET 10 target in the [plan](plan.md).
 SQLite keeps development local and requires no separate database server. The
-[data model](data-model.md#indexes) defines the indexes. T062 will measure query
-performance against the target dataset.
+[data model](data-model.md#indexes) defines the indexes. The [T062 profile](checklists/milestone-07.md#sqlite-profiling)
+measured paged reads for 500 active members and 10,000 assignments.
+Prepare both skill projections after migration to avoid compiling the card
+query on the first request. Each read supplies current page IDs and a category.
 
 **Alternatives considered**: SQL Server LocalDB adds operational complexity with no performance benefit at this scale. PostgreSQL is appropriate for larger deployments but introduces a server dependency that is not warranted here.
 

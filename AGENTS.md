@@ -5,14 +5,16 @@
 Skillscape is an internal team skills directory: browse members, maintain skill
 profiles, and find people by technical or domain/application knowledge.
 
-Phases 1–6 (T001–T055) provide the solution, CI workflow, domain model,
+Phases 1–7 (T001–T064) provide the solution, CI workflow, domain model,
 SQLite persistence, the MudBlazor directory at `/` and member profiles.
 Typing searches names and skills. Selecting a skill suggestion filters
 the directory to active holders and ranks them by proficiency.
 The Web host migrates its configured file at startup. Registration at
 `/member/new` and editing at `/member/{id}/edit` share a form. Saving opens
 the full profile at `/member/{id}`, which shows all skill groups regardless
-of directory filters. The archive action is later work.
+of directory filters. The editor can archive a saved member after confirmation.
+Development seeds ten synthetic profiles only when both members and skills
+are empty. Set `SeedDevelopmentData=false` to check an empty first run.
 Check the actual tree at the start of each task.
 
 The stack is C# / .NET 10, ASP.NET Core with Blazor Server, MudBlazor,
@@ -66,8 +68,9 @@ The source projects are `src/Skillscape.Core`, `src/Skillscape.Data`, and
 - Normalize skill names by trimming and lower-casing for matching; preserve display
   casing separately. Prevent duplicate assignments of a skill to a member.
 - Duplicate member names are allowed; role and department help distinguish people.
-- Archive members rather than deleting their history. Exclude archived members
-  from ordinary directory and search results.
+- Archive members without deleting their history. Record the first archive in
+  `ArchivedAt` and `UpdatedAt` together. Exclude archived members from ordinary
+  directory and search results.
 - Validate at the UI boundary and in application logic before persistence.
 - Save the profile and all assignments together. Check the loaded version
   before applying edits and preserve the original details of shared skills.

@@ -42,7 +42,8 @@ rollback, concurrent saves, archive protection and stale forms against
 isolated SQLite files. Put routable components in `src/Skillscape.Web/Pages/`.
 `MemberProfile.razor` owns the [full profile](../specs/001-skillscape-app/quickstart.md#view-a-member-profile)
 at `/member/{Id:guid}`. Keep the directory's filters and page scoped to the
-viewer's circuit. An open profile refreshes only when that member is saved.
+viewer's circuit. Open directories and the affected profile refresh after a
+save or [archive](../specs/001-skillscape-app/quickstart.md#archive-a-member) commits.
 
 For an implementation request, select a bounded task or story and its acceptance
 criteria. Write behavior tests first, observe their expected failure, implement,
@@ -86,6 +87,9 @@ Use `Database.MigrateAsync()` in SQLite integration tests so schema changes
 exercise the actual migrations. Keep tests isolated from development data and
 never reset a database as a routine check. For business logic, use the
 quickstart's coverage command and check the number of executable lines.
+Run the [SQLite profiler](../specs/001-skillscape-app/quickstart.md#profile-the-directory)
+for changes to directory queries. Compare timings under similar conditions
+and record the machine, workload and any queries at or above 50 ms.
 
 ## Existing Spec Kit integration
 

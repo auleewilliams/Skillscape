@@ -14,6 +14,9 @@ shows a proficiency level and any associated business application.
 Choose **Add Team Member** to register or **Edit Profile** on a member's
 profile to make changes. Select a suggested skill or enter a new one, set
 proficiency and save. Open directories and profiles update automatically.
+In the editor, [**Archive Member**](specs/001-skillscape-app/quickstart.md#archive-a-member)
+asks for confirmation before hiding the saved profile from browsing and
+search. It keeps the member's skills and history. There is no restore action.
 
 ## Get started
 
@@ -35,7 +38,8 @@ and member cards with a separate example, follow the
 [sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
 and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
-database overrides, EF tooling, dependency audits and coverage.
+database overrides, EF tooling, dependency audits, coverage and
+[SQLite profiling](specs/001-skillscape-app/quickstart.md#profile-the-directory).
 Keep the app on localhost and use synthetic data only while the
 [authentication policy](docs/agent-workflow.md#known-document-conflicts) is unresolved.
 

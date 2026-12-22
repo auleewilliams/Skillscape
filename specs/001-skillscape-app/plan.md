@@ -27,9 +27,9 @@ Build a browser-based internal web application that replaces a team skills Excel
 | Principle | Status | Notes |
 |-----------|--------|-------|
 | I — Code Quality | PASS | XML docs on all domain types and public services; proficiency/category as enums (no magic strings); SRP enforced via layered architecture |
-| II — TDD (NON-NEGOTIABLE) | Verify | Write tests first. Require 80% coverage for business logic and SQLite integration tests for persistence. Hosted CI remains a merge gate. |
-| III — UX Consistency | Verify | Use MudBlazor. Check semantics and keyboard access as components are introduced. T061 covers the full accessibility review. |
-| IV — Performance | Target | The figures above are targets. T062 covers query profiling with directory data. |
+| II — TDD (NON-NEGOTIABLE) | Local checks passed | [Core coverage and SQLite integration tests](checklists/milestone-07.md#local-verification) meet the local requirements. Hosted CI remains a merge gate. |
+| III — UX Consistency | Reviewed locally | [T061](checklists/milestone-07.md#accessibility-review) covers control names, keyboard use, focus, reflow and contrast in Chromium. Full conformance remains unverified. |
+| IV — Performance | Measured locally | [T062](checklists/milestone-07.md#sqlite-profiling) met the SQLite target on the specified dataset. Other figures remain targets outside the tested conditions. |
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
@@ -78,7 +78,7 @@ Build a browser-based internal web application that replaces a team skills Excel
   paging. Only the resulting 12 cards need assignment details. The directory
   shows three skills per category initially, prioritizing matches, and can
   expand the remaining skills inline.
-- Prepare the shared skill selector query after migration to move compilation
+- Prepare the skill selector and card queries after migration to move compilation
   off the first page request. Each read still gets fresh results from its own
   SQLite snapshot. Yield before starting SQLite work so Blazor can render
   while the provider executes the queries.
