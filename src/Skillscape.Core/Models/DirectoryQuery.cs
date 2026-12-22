@@ -5,6 +5,14 @@ using Skillscape.Core.Enums;
 namespace Skillscape.Core.Models;
 
 /// <summary>The matching flags and scores needed to rank one member before fetching card details.</summary>
+/// <param name="Id">Member identifier used to fetch assignments and break ordering ties.</param>
+/// <param name="Name">Display name to search and sort.</param>
+/// <param name="Role">Optional role used to distinguish namesakes.</param>
+/// <param name="Department">Optional department used to distinguish namesakes.</param>
+/// <param name="IsArchived">Whether the member must be excluded from results.</param>
+/// <param name="InCategory">True if the category filter is satisfied or absent.</param>
+/// <param name="SelectedLevel">Proficiency for the exact skill selection, if any.</param>
+/// <param name="SearchLevel">Highest proficiency among skills matching the text, or null when none match.</param>
 public sealed record DirectoryCandidate(
     Guid Id, string Name, string? Role, string? Department, bool IsArchived,
     bool InCategory, Proficiency? SelectedLevel, Proficiency? SearchLevel);
