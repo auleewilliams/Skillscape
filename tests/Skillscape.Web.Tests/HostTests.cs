@@ -34,7 +34,7 @@ public sealed class HostTests : IDisposable
     public async Task Startup_migrates_the_configured_file_and_can_restart()
     {
         var member = new TeamMember("Example");
-        await using (var app = new TestHost(ConnectionString))
+        await using (var app = new TestHost(ConnectionString, seed: false))
         {
             var contexts = app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
             Assert.True(File.Exists(DatabasePath));
@@ -55,6 +55,80 @@ public sealed class HostTests : IDisposable
         var factory = restarted.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
         await using var db = await factory.CreateDbContextAsync();
         Assert.Equal(member.Id, await db.TeamMembers.Select(m => m.Id).SingleAsync());
+    }
+
+    /// <summary>Development supplies a useful synthetic directory once, retaining the original rows on restart.</summary>
+    [Fact]
+    public async Task Development_seeds_ten_members_with_shared_skills_once()
+    {
+        Guid[] originalIds;
+        await using (var app = new TestHost(ConnectionString, "Development"))
+        {
+            using var client = CreateClient(app);
+            var document = await new HtmlParser().ParseDocumentAsync(await client.GetStringAsync("/"));
+            Assert.Equal(10, document.QuerySelectorAll("main .member-card").Length);
+            await using var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            var members = await db.TeamMembers.Include(m => m.Skills).ThenInclude(link => link.Skill).ToArrayAsync();
+            originalIds = members.Select(m => m.Id).Order().ToArray();
+            Assert.Equal(10, originalIds.Length);
+            Assert.All(members, member => Assert.NotEmpty(member.Skills));
+            var assignments = members.SelectMany(m => m.Skills).ToArray();
+            Assert.Equal(Enum.GetValues<SkillCategory>(), assignments.Select(a => a.Skill.Category).Distinct().Order());
+            Assert.Equal(Enum.GetValues<Proficiency>(), assignments.Select(a => a.Proficiency).Distinct().Order());
+            Assert.Contains(assignments, assignment => assignment.Skill.BusinessApplication is not null);
+            Assert.Contains(assignments.GroupBy(a => a.SkillId), group => group.Select(a => a.Proficiency).Distinct().Count() == 3);
+        }
+
+        await using var restarted = new TestHost(ConnectionString, "Development");
+        await using var reader = await restarted.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        Assert.Equal(originalIds, (await reader.TeamMembers.Select(m => m.Id).ToArrayAsync()).Order());
+    }
+
+    /// <summary>Only Development can seed, and local users can opt out to try an empty directory.</summary>
+    [Theory]
+    [InlineData("Development", false)]
+    [InlineData("Production", true)]
+    [InlineData("Staging", true)]
+    public async Task Startup_can_leave_a_new_database_empty(string environment, bool seed)
+    {
+        await using var app = new TestHost(ConnectionString, environment, seed);
+        await using var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+
+        Assert.False(await db.TeamMembers.IgnoreQueryFilters().AnyAsync());
+        Assert.False(await db.Skills.AnyAsync());
+    }
+
+    /// <summary>An empty directory can still hold history or an unused catalog. Neither should trigger seeding.</summary>
+    [Theory]
+    [InlineData("archive")]
+    [InlineData("active")]
+    [InlineData("catalog")]
+    public async Task Development_never_adds_examples_to_existing_data(string existing)
+    {
+        await using (var app = new TestHost(ConnectionString, seed: false))
+        {
+            await using var db = await app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            if (existing == "catalog")
+            {
+                db.Skills.Add(new Skill("SQL", SkillCategory.Technical));
+            }
+            else
+            {
+                var member = new TeamMember("Existing");
+                if (existing == "archive")
+                {
+                    member.Archive();
+                }
+                db.TeamMembers.Add(member);
+            }
+            await db.SaveChangesAsync();
+        }
+
+        await using var restarted = new TestHost(ConnectionString, "Development");
+        await using var reader = await restarted.Services.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        Assert.Equal(existing == "catalog" ? 1 : 0, await reader.Skills.CountAsync());
+        Assert.Equal(existing == "catalog" ? 0 : 1, await reader.TeamMembers.IgnoreQueryFilters().CountAsync());
+        Assert.Equal(existing == "active" ? 1 : 0, await reader.TeamMembers.CountAsync());
     }
 
     /// <summary>A missing data source should stop startup before the first request.</summary>
@@ -82,7 +156,7 @@ public sealed class HostTests : IDisposable
     [Fact]
     public async Task Team_member_service_is_scoped()
     {
-        await using var app = new TestHost(ConnectionString);
+        await using var app = new TestHost(ConnectionString, seed: false);
         await using var first = app.Services.CreateAsyncScope();
         await using var second = app.Services.CreateAsyncScope();
         var service = first.ServiceProvider.GetRequiredService<TeamMemberService>();
@@ -115,7 +189,7 @@ public sealed class HostTests : IDisposable
     [Fact]
     public async Task Directory_bootstraps_interactive_server_components()
     {
-        await using var app = new TestHost(ConnectionString);
+        await using var app = new TestHost(ConnectionString, seed: false);
         using var client = CreateClient(app);
         var html = await client.GetStringAsync("/");
 
@@ -156,7 +230,7 @@ public sealed class HostTests : IDisposable
     [Fact]
     public async Task Directory_uses_the_migrated_database_and_only_links_active_entries()
     {
-        await using var app = new TestHost(ConnectionString);
+        await using var app = new TestHost(ConnectionString, seed: false);
         using var client = CreateClient(app);
         var factory = app.Services.GetRequiredService<IDbContextFactory<AppDbContext>>();
         var active = new TeamMember("Example One", "Analyst", "Delivery");
@@ -243,15 +317,17 @@ public sealed class HostTests : IDisposable
         AllowAutoRedirect = false
     });
 
-    private sealed class TestHost(string connectionString) : WebApplicationFactory<App>
+    private sealed class TestHost(string connectionString, string environment = "Development", bool? seed = null) : WebApplicationFactory<App>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:DefaultConnection"] = connectionString
-                }));
+            builder.UseEnvironment(environment);
+            var settings = new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = connectionString };
+            if (seed.HasValue)
+            {
+                settings["SeedDevelopmentData"] = seed.Value.ToString();
+            }
+            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));
         }
     }
 }
