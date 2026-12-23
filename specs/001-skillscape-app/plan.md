@@ -27,9 +27,9 @@ Build a browser-based internal web application that replaces a team skills Excel
 | Principle | Status | Notes |
 |-----------|--------|-------|
 | I — Code Quality | PASS | XML docs on all domain types and public services; proficiency/category as enums (no magic strings); SRP enforced via layered architecture |
-| II — TDD (NON-NEGOTIABLE) | Local checks passed | [Core coverage and SQLite integration tests](checklists/milestone-07.md#local-verification) meet the local requirements. Hosted CI remains a merge gate. |
-| III — UX Consistency | Reviewed locally | [T061](checklists/milestone-07.md#accessibility-review) covers control names, keyboard use, focus, reflow and contrast in Chromium. Full conformance remains unverified. |
-| IV — Performance | Measured locally | [T062](checklists/milestone-07.md#sqlite-profiling) met the SQLite target on the specified dataset. Other figures remain targets outside the tested conditions. |
+| II — TDD (NON-NEGOTIABLE) | Local checks passed | [Core coverage and SQLite integration tests](checklists/milestone-08.md#build-and-startup) meet the local requirements. Hosted CI remains a merge gate. |
+| III — UX Consistency | Reviewed locally | [T061](checklists/milestone-08.md#accessibility-review) covers control names, keyboard use and contrast in Chromium. Full conformance remains unverified. |
+| IV — Performance | Measured locally | [T062](checklists/milestone-08.md#sqlite-profiling) met the SQLite target on the specified dataset. Other figures remain targets outside the tested conditions. |
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
@@ -87,7 +87,7 @@ Build a browser-based internal web application that replaces a team skills Excel
   completions when the filter changes and keep the inputs available on errors.
 - Directory actions link to the [member routes](contracts/ui-routes.md#navigation-structure).
   The [sample directory](quickstart.md#try-the-sample-directory)
-  is a separate local example. Only [Development seeding](#archive-and-verification-t056t064)
+  is a separate local example. Only [Development seeding](#mvp-validation-t060t064)
   may add samples at startup.
 
 ## Self-managed profiles (T030–T045)
@@ -160,7 +160,7 @@ and FR-012 on `t3/implement-milestone-6`. Follow the
   if a profile update removes the last match, so the viewer can change or
   clear the search.
 
-## Archive and verification (T056–T064)
+## Member archiving (T056–T059)
 
 [Milestone 07](https://github.com/auleewilliams/Skillscape/milestone/8) on
 `t3/implement-milestone-7` follows the four stories above and implements
@@ -174,6 +174,15 @@ still apply.
 - Add the nullable [archive timestamp](data-model.md#teammember) in a separate
   migration. The original archive operation recorded its time in `UpdatedAt`
   and protected the record from edits. Copy that value for existing archives.
+
+## MVP validation (T060–T064)
+
+[Milestone 08](https://github.com/auleewilliams/Skillscape/milestone/9)
+covers XML documentation, accessibility, SQLite profiling, Development
+seeding and the fresh-checkout walkthrough. Milestone 07 landed the
+implementation and recorded its initial checks. The
+[MVP validation record](checklists/milestone-08.md) captures the rerun.
+
 - T063 supersedes the earlier empty-start convention for Development only.
   After migration, seed ten synthetic profiles together only if there are
   **no** members (including archived members) and no catalog entries.

@@ -38,7 +38,7 @@ dotnet sln Skillscape.sln list
 ```sh
 dotnet restore Skillscape.sln
 dotnet build Skillscape.sln --no-restore
-dotnet test Skillscape.sln --no-build
+dotnet test Skillscape.sln --no-build -- RunConfiguration.TreatNoTestsAsError=true
 dotnet format Skillscape.sln --no-restore --verify-no-changes
 ```
 
@@ -249,5 +249,5 @@ synthetic members and 20 skills per member. It exercises the directory,
 name search, category filter and exact skill search with the UI page size.
 It checks the result counts and exits unsuccessfully if a SQLite read takes
 50 ms or more. The first call and repeat times include EF and application
-work. See the [local measurements](checklists/milestone-07.md#sqlite-profiling)
+work. See the [MVP validation measurements](checklists/milestone-08.md#sqlite-profiling)
 for the timing method and limitations.
