@@ -13,6 +13,7 @@ public sealed class TeamMemberServiceTests
 {
     private static readonly DirectorySkill Sql = new("sql", "SQL", SkillCategory.Technical, Proficiency.Beginner);
     private static readonly DirectorySkill Payroll = new("payroll", "Payroll", SkillCategory.DomainKnowledge, Proficiency.Expert, "Sample ERP");
+    private static readonly int SkillLimit = TeamMemberService.GetSkillLimit(null);
 
     /// <summary>Include active people with no skills and preserve distinct profiles with the same name.</summary>
     [Fact]
@@ -275,6 +276,36 @@ public sealed class TeamMemberServiceTests
         await Assert.ThrowsAsync<DuplicateSkillException>(() => service.AddMemberAsync("Casey", skills: [sql, sql with { DisplayName = " sQl " }]));
     }
 
+    /// <summary>Oversized registrations and edits must stop before catalog resolution or a write.</summary>
+    [Fact]
+    public async Task Oversized_skill_lists_never_reach_the_write_transaction()
+    {
+        var member = Member("Casey");
+        var store = new Mock<IMemberProfileStore>(MockBehavior.Strict);
+        store.Setup(s => s.FindAsync(member.Id, It.IsAny<CancellationToken>())).ReturnsAsync(member);
+        var service = new TeamMemberService(Mock.Of<ITeamDirectoryReader>(), store.Object);
+        var rows = SkillRows(SkillLimit + 1);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.AddMemberAsync("Alex", skills: rows));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            service.UpdateMemberAsync(member.Id, member.UpdatedAt, "Changed", null, null, rows));
+        store.Verify(s => s.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>Adding one assignment must respect the same limit as a complete registration.</summary>
+    [Fact]
+    public async Task A_full_profile_cannot_grow_by_one_assignment()
+    {
+        var rows = SkillRows(SkillLimit + 1);
+        var member = await ForProfile(null).AddMemberAsync("Casey", skills: rows[..SkillLimit]);
+        var version = member.UpdatedAt;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ForProfile(member).AddSkillAsync(member.Id, rows[^1]));
+
+        Assert.Equal(SkillLimit, member.Skills.Count);
+        Assert.Equal(version, member.UpdatedAt);
+    }
+
     /// <summary>Reuse a catalog entry and report a duplicate without overwriting its original level.</summary>
     [Fact]
     public async Task AddSkillAsync_assigns_once_and_rejects_a_second_spelling()
@@ -408,6 +439,9 @@ public sealed class TeamMemberServiceTests
             Assert.Equal("sql", Assert.Single(member.Skills).Skill.Name);
         }
     }
+
+    private static SkillInput[] SkillRows(int count) => Enumerable.Range(1, count)
+        .Select(i => new SkillInput($"Skill {i}", SkillCategory.Technical, Proficiency.Beginner)).ToArray();
 
     private static TeamMemberService ForProfile(TeamMember? member, params Skill[] catalog)
     {

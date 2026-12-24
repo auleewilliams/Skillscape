@@ -50,13 +50,17 @@
                 var row = _rows[i];
                 <SkillEntryRow @key="row" Draft="row" Number="@(i + 1)" Disabled="IsWriting"
                                ExcludedNames="@_rows.Where(other => other != row).Select(other => other.Name)"
-                               Remove="@(() => RemoveRowAsync(row))" />
+                               Remove="@(() => RemoveRow(row))" />
             }
         }
         <MudButton @ref="_addSkill" Class="add-skill" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add"
-                   Disabled="IsWriting" OnClick="@(() => _rows.Add(new SkillDraft { FocusRequested = true }))">
+                   Disabled="@(IsWriting || AtSkillLimit)" OnClick="AddRow">
             @(_rows.Count == 0 ? "Add a skill" : "Add another skill")
         </MudButton>
+        @if (AtSkillLimit)
+        {
+            <p class="field-note" role="status">This profile has reached its limit of @SkillLimit skills. Remove a skill to add another.</p>
+        }
     </MudPaper>
 
     <div class="profile-actions">
@@ -80,6 +84,7 @@
     private readonly CancellationTokenSource _lifetime = new();
     private MudTextField<string>? _nameField;
     private MudButton _addSkill = null!;
+    private bool _focusAddSkill;
     private ElementReference _errorSummary;
     private bool _focusError;
     private string _name = "";
@@ -94,6 +99,8 @@
     private enum Submission { Idle, ConfirmingArchive, Archiving, Saving }
     private bool IsWriting => _submission is Submission.Saving or Submission.Archiving;
     private bool CanSubmit => _submission == Submission.Idle && !_conflict && !_lifetime.IsCancellationRequested;
+    private int SkillLimit => TeamMemberService.GetSkillLimit(Member);
+    private bool AtSkillLimit => _rows.Count >= SkillLimit;
 
     /// <summary>Profile to edit, or null when registering a new member.</summary>
     [Parameter]
@@ -135,6 +142,11 @@
             _focusError = false;
             await _errorSummary.FocusAsync();
         }
+        if (_focusAddSkill)
+        {
+            _focusAddSkill = false;
+            await _addSkill.FocusAsync();
+        }
     }
 
     private void NameChanged()
@@ -143,10 +155,18 @@
         _nameNotice = null;
     }
 
-    private async Task RemoveRowAsync(SkillDraft row)
+    private void AddRow()
+    {
+        if (!IsWriting && !AtSkillLimit)
+        {
+            _rows.Add(new SkillDraft { FocusRequested = true });
+        }
+    }
+
+    private void RemoveRow(SkillDraft row)
     {
         var index = _rows.IndexOf(row);
-        if (index < 0)
+        if (IsWriting || index < 0)
         {
             return;
         }
@@ -158,7 +178,8 @@
         }
         else
         {
-            await _addSkill.FocusAsync();
+            // Wait for the render that re-enables the button after removing a row at the limit.
+            _focusAddSkill = true;
         }
     }
 
