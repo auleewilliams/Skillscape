@@ -161,7 +161,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>Choosing a suggestion switches from partial matches to holders of that exact skill.</summary>
     [Fact]
-    public void Selecting_a_skill_suggestion_shows_only_its_holders_and_highlights_their_ranked_levels()
+    public async Task Selecting_a_skill_suggestion_shows_only_its_holders_and_highlights_their_ranked_levels()
     {
         var sqlite = Sql with { DisplayName = "SQLite" };
         var beginner = Member("Alex", sqlite, Sql with { Proficiency = Proficiency.Beginner });
@@ -192,7 +192,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         input.Input("cas");
         page.WaitForAssertion(() => Assert.Contains("Casey", Assert.Single(page.FindComponents<MemberCard>()).Markup),
             TimeSpan.FromSeconds(3));
-        page.Find(".clear-filters").Click();
+        await page.InvokeAsync(() => page.Find(".clear-filters").ClickAsync(new()));
         Assert.Equal(5, page.FindComponents<MemberCard>().Count);
         Assert.Empty(page.FindAll(".skill-match"));
         Assert.DoesNotContain("Expert first", page.Markup);
