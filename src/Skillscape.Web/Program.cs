@@ -6,10 +6,17 @@ using Skillscape.Core.Services;
 using Skillscape.Data;
 using Skillscape.Data.Context;
 using Skillscape.Data.Repositories;
+using Skillscape.Web;
 using Skillscape.Web.Components;
 using Skillscape.Web.Components.Directory;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options => options.ConfigureEndpointDefaults(LocalAccess.RequireLoopback));
+builder.Services.AddHostFiltering(options =>
+{
+    options.AllowedHosts = ["localhost", "127.0.0.1", "[::1]"];
+    options.AllowEmptyHosts = false;
+});
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddMudServices();
@@ -60,6 +67,8 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseWebSockets();
+app.Use(LocalAccess.RequireDirectHttps);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
 

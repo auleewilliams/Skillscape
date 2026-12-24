@@ -83,7 +83,10 @@ first team member**, use the [empty database option](#sqlite-and-migrations).
 
 Keep the host on localhost and use synthetic data only
 until the [authentication and data protection conflict](../../docs/agent-workflow.md#known-document-conflicts)
-is resolved.
+is resolved. Kestrel rejects non-loopback bindings. Use the HTTPS URL
+directly, without a proxy or tunnel. HTTP redirects when a secure port
+is available and returns 403 otherwise. An environment name such as
+`Production` does not enable remote access.
 
 ## Try the sample directory
 
@@ -178,6 +181,10 @@ Different people can share a name. A warning invites you to distinguish them
 by role or department. Each skill row needs a name. Remove all rows to save
 a profile without skills. Removing an assignment keeps the shared catalog
 entry and other members' assignments intact.
+The form allows 100 skills per member. For a larger existing profile,
+you can replace or remove skills without losing other assignments.
+Once you save a smaller list, the new limit is the greater of 100 and
+the saved count.
 
 ## Archive a member
 

@@ -14,6 +14,55 @@ namespace Skillscape.Web.Tests.Pages;
 /// <summary>Exercise the edit route with existing profiles, unavailable profiles and failed saves.</summary>
 public sealed class EditProfileTests : ProfileFormTestContext
 {
+    /// <summary>A queued click cannot add another row after the circuit reaches the limit.</summary>
+    [Theory]
+    [InlineData(99, 100)]
+    [InlineData(101, 101)]
+    public async Task Skill_row_limit_stops_queued_clicks_and_allows_replacements(int existing, int limit)
+    {
+        Current = new TeamMember("Casey");
+        for (var i = 1; i <= existing; i++)
+        {
+            Current.AssignSkill(new Skill($"Skill {i}", SkillCategory.Technical), Proficiency.Beginner);
+        }
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        var add = page.FindComponents<MudButton>().Single(button => button.Instance.Class == "add-skill").Instance.OnClick;
+
+        await page.InvokeAsync(() => add.InvokeAsync(new()));
+        await page.InvokeAsync(() => add.InvokeAsync(new()));
+
+        Assert.Equal(limit, page.FindComponents<SkillEntryRow>().Count);
+        Assert.True(page.Find("button.add-skill").HasAttribute("disabled"));
+        Assert.Contains($"{limit} skills", page.Find("[role=status]").TextContent);
+        var focusCount = JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+        await page.InvokeAsync(() => page.FindAll("button[aria-label^='Remove ']").Last().ClickAsync(new()));
+        Assert.False(page.Find("button.add-skill").HasAttribute("disabled"));
+        JSInterop.VerifyFocusAsyncInvoke(focusCount + 1);
+        AssertNoSave();
+    }
+
+    /// <summary>Ignore a queued row removal during a write so the submitted skill survives a failed save.</summary>
+    [Fact]
+    public async Task Pending_save_keeps_the_skill_draft_for_retry()
+    {
+        Current = new TeamMember("Casey");
+        var pending = new TaskCompletionSource<TeamMember>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>())).Returns(pending.Task);
+        var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
+        await ClickAsync(page, "Add a skill");
+        await EnterAsync(page, "Skill name", "SQL");
+        var remove = page.FindComponent<SkillEntryRow>().Instance.Remove;
+
+        var save = ClickAsync(page, "Save");
+        page.WaitForAssertion(() => Assert.Contains("Saving", page.Markup));
+        await page.InvokeAsync(() => remove.InvokeAsync());
+        pending.SetException(new InvalidOperationException());
+        await save;
+
+        Assert.Contains("try again", page.Find("[role=alert]").TextContent);
+        Assert.Equal("SQL", page.FindComponent<SkillAutocomplete>().Find("input").GetAttribute("value"));
+    }
+
     /// <summary>Show the saved identity even with an invalid draft. Cancelling must leave the draft intact.</summary>
     [Fact]
     public async Task Archive_confirmation_identifies_the_saved_member_and_cancel_keeps_the_form()

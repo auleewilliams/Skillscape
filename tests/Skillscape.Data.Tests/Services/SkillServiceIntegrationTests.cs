@@ -160,6 +160,37 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(Enumerable.Range(3, 10).Select(n => $"Tool {n:D2}"), matches.Select(skill => skill.DisplayName));
     }
 
+    /// <summary>Existing oversized profiles can retain or remove assignments and still support archiving.</summary>
+    [Fact]
+    public async Task Legacy_profiles_can_be_edited_and_archived_without_truncation()
+    {
+        var member = new TeamMember("Casey");
+        var rows = Enumerable.Range(1, TeamMemberService.GetSkillLimit(member) + 2)
+            .Select(i => Sql with { DisplayName = $"Skill {i}" }).ToArray();
+        foreach (var row in rows)
+        {
+            member.AssignSkill(new Skill(row.DisplayName, row.Category), row.Proficiency);
+        }
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            db.TeamMembers.Add(member);
+            await db.SaveChangesAsync();
+        }
+
+        var edited = await _members.UpdateMemberAsync(member.Id, member.UpdatedAt, "Updated", null, null, rows);
+        Assert.Equal("Updated", edited.Name);
+        Assert.Equal(rows.Length, edited.Skills.Count);
+        await Assert.ThrowsAsync<ProfileConflictException>(() =>
+            _members.UpdateMemberAsync(member.Id, member.UpdatedAt, "Stale", null, null, rows));
+
+        var reduced = await _members.UpdateMemberAsync(member.Id, edited.UpdatedAt, edited.Name, null, null, rows[..^1]);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            _members.UpdateMemberAsync(member.Id, reduced.UpdatedAt, edited.Name, null, null, rows));
+        var archived = await _members.ArchiveMemberAsync(member.Id, reduced.UpdatedAt);
+        Assert.True(archived.IsArchived);
+        Assert.Equal(rows[..^1].Select(row => row.DisplayName).Order(), archived.Skills.Select(link => link.Skill.DisplayName).Order());
+    }
+
     /// <summary>Editing details and assignments updates the directory without affecting anyone else's skills.</summary>
     [Fact]
     public async Task Saving_a_profile_preserves_unchanged_links_and_allows_removing_the_last_skill()

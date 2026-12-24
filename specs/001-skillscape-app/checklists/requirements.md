@@ -41,6 +41,14 @@ Until the team [resolves the conflict](../../../docs/agent-workflow.md#known-doc
 run Skillscape only on localhost with synthetic data. Do not deploy it or
 use real personnel data.
 
+[Microsoft Entra ID](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/blazor-web-app-with-entra?view=aspnetcore-10.0)
+is the planned sign-in provider for a future deployment.
+Before allowing network access, update FR-002, decide which team members
+can sign in, and define who can create, edit and archive each profile.
+Bind ownership to a stable identity because display names can repeat.
+Decide how to encrypt stored personnel data and backups. The local
+demo does not implement those controls.
+
 ## Other decisions
 
 - Members can enter a new skill or choose an existing one from suggestions.

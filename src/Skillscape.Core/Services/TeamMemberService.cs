@@ -8,6 +8,11 @@ namespace Skillscape.Core.Services;
 /// <summary>Browses the active directory and manages members and their skill assignments.</summary>
 public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfileStore profiles)
 {
+    private const int SkillLimit = 100;
+
+    /// <summary>Allow existing larger profiles to keep or replace their skills without growing further.</summary>
+    public static int GetSkillLimit(TeamMember? member) => Math.Max(SkillLimit, member?.Skills.Count ?? 0);
+
     /// <summary>Returns active profiles in name order, including members with no assigned skills.</summary>
     public async Task<IReadOnlyList<DirectoryMember>> GetActiveMembersAsync(CancellationToken cancellationToken = default)
         => (await BrowseAsync(cancellationToken: cancellationToken)).Members;
@@ -58,6 +63,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         IReadOnlyList<SkillInput>? skills = null, CancellationToken cancellationToken = default)
     {
         var member = new TeamMember(name, role, department);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(skills?.Count ?? 0, SkillLimit, nameof(skills));
         var entries = ValidateSkills(skills ?? []);
         return profiles.SaveAsync(new ProfileChange(null, entries.Keys, (_, catalog) =>
         {
@@ -67,14 +73,21 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
     }
 
     /// <summary>Saves a complete form only if the member is still active and has not changed since loading.</summary>
-    public Task<TeamMember> UpdateMemberAsync(Guid memberId, DateTimeOffset expectedUpdatedAt, string name,
+    public async Task<TeamMember> UpdateMemberAsync(Guid memberId, DateTimeOffset expectedUpdatedAt, string name,
         string? role, string? department, IReadOnlyList<SkillInput> skills, CancellationToken cancellationToken = default)
     {
         name = ProfileText.Required(name);
         role = ProfileText.Optional(role);
         department = ProfileText.Optional(department);
+        if (skills.Count > SkillLimit)
+        {
+            // Bound catalog lookups before taking the write lock. ChangeAsync rechecks the version under lock.
+            var saved = EnsureCurrent(await profiles.FindAsync(memberId, cancellationToken), memberId, expectedUpdatedAt);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(skills.Count, GetSkillLimit(saved), nameof(skills));
+        }
+
         var entries = ValidateSkills(skills);
-        return ChangeAsync(memberId, entries.Keys, (member, catalog) =>
+        return await ChangeAsync(memberId, entries.Keys, (member, catalog) =>
         {
             member.UpdateDetails(name, role, department);
             ApplySkills(member, entries, catalog);
@@ -98,6 +111,11 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
             if (member.Skills.Any(link => entries.ContainsKey(link.Skill.Name)))
             {
                 throw new DuplicateSkillException();
+            }
+
+            if (member.Skills.Count >= SkillLimit)
+            {
+                throw new InvalidOperationException("Remove a skill before adding another.");
             }
 
             var (candidate, proficiency) = entries.Values.Single();
@@ -126,19 +144,25 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         DateTimeOffset? expectedUpdatedAt = null)
         => profiles.SaveAsync(new ProfileChange(memberId, names, (member, catalog) =>
         {
-            if (member is null || member.IsArchived || member.Id != memberId)
-            {
-                throw new MemberNotFoundException();
-            }
-
-            if (expectedUpdatedAt.HasValue && member.UpdatedAt != expectedUpdatedAt)
-            {
-                throw new ProfileConflictException();
-            }
-
-            apply(member, catalog);
-            return member;
+            var current = EnsureCurrent(member, memberId, expectedUpdatedAt);
+            apply(current, catalog);
+            return current;
         }), cancellationToken);
+
+    private static TeamMember EnsureCurrent(TeamMember? member, Guid memberId, DateTimeOffset? expectedUpdatedAt)
+    {
+        if (member is null || member.IsArchived || member.Id != memberId)
+        {
+            throw new MemberNotFoundException();
+        }
+
+        if (expectedUpdatedAt.HasValue && member.UpdatedAt != expectedUpdatedAt)
+        {
+            throw new ProfileConflictException();
+        }
+
+        return member;
+    }
 
     private static TeamMemberSkill Assignment(TeamMember member, Guid skillId)
         => member.Skills.SingleOrDefault(link => link.SkillId == skillId)
