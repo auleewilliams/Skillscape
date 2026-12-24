@@ -53,6 +53,10 @@ Represents a person on the team. Up to ~500 records are expected. Members are ne
 **Business rules**
 
 - `Name` must be non-empty and non-whitespace after trimming.
+- A profile can have up to 100 skill assignments. Existing larger profiles
+  may retain or reduce their saved count. The application enforces this
+  [resource limit](plan.md#local-security-review) on registration, edits
+  and single-skill additions. It does not change the stored schema.
 - `Role` and `Department` are informational only; uniqueness is not enforced — the application relies on the combination of name, role, and department to distinguish people visually.
 - Archived members are excluded from the directory and from skill-search results by default. Keep their final assignments and proficiency levels even if an earlier edit arrives after archiving.
 - Changing a name, role, department or assignment advances `UpdatedAt`. A

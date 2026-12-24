@@ -40,8 +40,10 @@ and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-ed
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,
 database overrides, EF tooling, dependency audits, coverage and
 [SQLite profiling](specs/001-skillscape-app/quickstart.md#profile-the-directory).
-Keep the app on localhost and use synthetic data only while the
-[authentication policy](docs/agent-workflow.md#known-document-conflicts) is unresolved.
+**Use synthetic data only.** Open the app directly on localhost over HTTPS.
+Anyone with local access can edit and archive any profile. Do not share it
+through a proxy or tunnel. [Microsoft Entra sign-in and data protection](specs/001-skillscape-app/checklists/requirements.md#access-policy)
+are future deployment work.
 
 ## Working in this repository
 

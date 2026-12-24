@@ -64,8 +64,9 @@ dotnet test Skillscape.sln --configuration Release --no-build -- RunConfiguratio
 ```
 
 `dotnet run --project src/Skillscape.Web` starts the local host and applies pending
-migrations. Do not expose it beyond localhost while the authentication conflict
-below is unresolved.
+migrations. Use the HTTPS launch profile directly on localhost. Keep the
+loopback and origin checks enabled in every environment. Do not use a proxy
+or tunnel to share this demo.
 
 Restore audits direct and transitive dependencies. Review a failing package
 with `dotnet nuget why Skillscape.sln <package-id>` and update the version in
@@ -114,13 +115,13 @@ quietly encode a new requirement in application code. Independent work can proce
 
 | Topic | Evidence | Required handling |
 | --- | --- | --- |
-| Authentication and personal data | The constitution requires authentication, authorization and encryption. FR-002 proposes unauthenticated access. | Obtain a project decision and use the constitution's amendment process if changing policy. Keep the app local and synthetic in the meantime. |
+| Authentication and personal data | The constitution requires authentication, authorization and encryption. FR-002 proposes unauthenticated access. | Keep the app local and synthetic. [Microsoft Entra ID is planned for deployment](../specs/001-skillscape-app/checklists/requirements.md#access-policy). Obtain a project decision on access and data protection. Use the constitution's amendment process for any policy change. |
 
 The [foundation design](../specs/001-skillscape-app/plan.md#application-foundation)
 resolves the earlier conflicts over member IDs, persistence boundaries and
 context lifetime. Both member routes and the model use `Guid`. Keep EF in Data
 and the Web composition root. Use a factory-created context for each operation.
-The [archive plan](../specs/001-skillscape-app/plan.md#archive-and-verification-t056t064)
+The [archive plan](../specs/001-skillscape-app/plan.md#member-archiving-t056t059)
 retains assignments and adds `ArchivedAt` in a separate migration.
 There is no restore workflow. Use `SeedDevelopmentData=false` when checking
 the empty directory with a fresh local database.

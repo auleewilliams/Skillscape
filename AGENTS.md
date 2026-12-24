@@ -99,7 +99,9 @@ without evidence. Treat performance figures in the plan as targets until measure
 - Never commit credentials, real personnel data, local databases, or private logs.
   Use synthetic test/seed data. Do not assume names and skills are non-sensitive.
 - Do not expose or deploy the app while the authentication policy conflict in the
-  workflow guide is unresolved. This setup does not grant deployment permission.
+  workflow guide is unresolved. The local HTTPS and loopback checks apply in
+  all environments. [Microsoft Entra ID](specs/001-skillscape-app/checklists/requirements.md#access-policy)
+  is planned for future deployments. This setup does not grant deployment permission.
 - Do not disable safeguards, rewrite history, reset a database, publish, or send
   external messages without authorization covering that action.
 - Keep feature work on a spec-linked branch and use a pull request to merge into

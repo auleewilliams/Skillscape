@@ -33,6 +33,20 @@ Build a browser-based internal web application that replaces a team skills Excel
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
+### Local security review
+
+Branch `t3/security-review-fixes` follows the [local-only restriction](checklists/requirements.md#access-policy)
+for [FR-001 through FR-015](spec.md#functional-requirements). This follow-up to
+T015–T016, T038 and T043–T044 keeps the existing access decision open.
+
+- Restrict the Web host to loopback clients and HTTPS, including Blazor
+  transports. Check browser origins against the local site. Keep the
+  localhost launch profile and synthetic walkthroughs working.
+- Bound the number of skill rows a circuit can add and enforce the same
+  limit in Core. Allow up to 100 skills, twice the expected profile size.
+  Preserve larger existing profiles and allow edits that don't increase
+  their size. Never truncate assignments.
+
 ## Application foundation
 
 - Use client-generated `Guid` identifiers for members and skills, including

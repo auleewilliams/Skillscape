@@ -5,6 +5,12 @@
 **Access** remains limited to local development with synthetic data. The
 [FR-002 policy conflict](../../../docs/agent-workflow.md#known-document-conflicts)
 must be resolved before deployment.
+All routes and Blazor connections require direct HTTPS on loopback.
+WebSocket connections require an origin. All supplied origins must match
+the site's scheme, host and port. The [local security review](../plan.md#local-security-review)
+also limits registration and editing to 100 skill rows, or the existing
+saved count if higher. At the limit, disable **Add another skill** and
+explain how to remove a row to make room.
 
 ---
 
