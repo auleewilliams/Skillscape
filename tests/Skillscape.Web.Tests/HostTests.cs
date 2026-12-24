@@ -1,11 +1,14 @@
 using System.Net;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
@@ -311,11 +314,149 @@ public sealed class HostTests : IDisposable
         Assert.NotNull(document.QuerySelector("nav a[href='/']"));
     }
 
-    private static HttpClient CreateClient(WebApplicationFactory<App> app) => app.CreateClient(new WebApplicationFactoryClientOptions
+    /// <summary>Validate Kestrel configuration without opening any network sockets.</summary>
+    [Theory]
+    [InlineData("0.0.0.0")]
+    [InlineData("::")]
+    [InlineData("192.0.2.10")]
+    public async Task Kestrel_rejects_non_loopback_bindings(string address)
     {
-        BaseAddress = new Uri("https://localhost"),
-        AllowAutoRedirect = false
-    });
+        await using var app = new TestHost(ConnectionString);
+        var options = app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
+        options.ListenLocalhost(7206);
+        var error = Assert.Throws<InvalidOperationException>(() => options.Listen(IPAddress.Parse(address), 7206));
+        Assert.Contains("loopback", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A local Host header alone cannot grant access to any part of the application.</summary>
+    [Theory]
+    [InlineData("192.0.2.1", "127.0.0.1", "/")]
+    [InlineData("2001:db8::1", "::1", "/member/new")]
+    [InlineData("::ffff:192.0.2.1", "::1", "/_blazor")]
+    [InlineData("127.0.0.1", "192.0.2.1", "/")]
+    [InlineData(null, "127.0.0.1", "/")]
+    [InlineData("127.0.0.1", null, "/")]
+    public async Task Requests_require_loopback_connections(string? remote, string? local, string path)
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app, connection =>
+        {
+            connection.RemoteIpAddress = remote is null ? null : IPAddress.Parse(remote);
+            connection.LocalIpAddress = local is null ? null : IPAddress.Parse(local);
+        });
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Keep host filtering in effect independently of the peer address.</summary>
+    [Theory]
+    [InlineData("localhost;127.0.0.1;[::1]")]
+    [InlineData("*")]
+    public async Task Local_connection_still_requires_a_local_host_name(string allowedHosts)
+    {
+        await using var host = new TestHost(ConnectionString, "Production");
+        await using var app = host.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = allowedHosts })));
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("https://unrelated.example/");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>Do not serve content when HTTPS redirection can't discover a secure port.</summary>
+    [Fact]
+    public async Task Http_without_a_redirect_target_fails_closed()
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("http://localhost/");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Preserve local HTTP to HTTPS redirects when the secure port is known.</summary>
+    [Fact]
+    public async Task Http_redirects_to_the_configured_https_port()
+    {
+        await using var host = new TestHost(ConnectionString);
+        await using var app = host.WithWebHostBuilder(builder => builder.UseSetting("HTTPS_PORT", "7206"));
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("http://localhost/member/new");
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, response.StatusCode);
+        Assert.Equal(new Uri("https://localhost:7206/member/new"), response.Headers.Location);
+    }
+
+    /// <summary>Only the local page's origin may open the interactive transport from a browser.</summary>
+    [Theory]
+    [InlineData("https://localhost:7206", HttpStatusCode.OK)]
+    [InlineData("https://unrelated.example", HttpStatusCode.Forbidden)]
+    [InlineData("https://localhost:7207", HttpStatusCode.Forbidden)]
+    [InlineData("http://localhost:7206", HttpStatusCode.Forbidden)]
+    [InlineData("null", HttpStatusCode.Forbidden)]
+    public async Task Blazor_negotiation_checks_the_browser_origin(string origin, HttpStatusCode expected)
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app, connection =>
+        {
+            connection.RemoteIpAddress = IPAddress.IPv6Loopback;
+            connection.LocalIpAddress = IPAddress.IPv6Loopback;
+        });
+        client.DefaultRequestHeaders.Add("Origin", origin);
+        using var response = await client.PostAsync("https://localhost:7206/_blazor/negotiate?negotiateVersion=1", null);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    /// <summary>WebSocket connections can skip the negotiate endpoint.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://unrelated.example")]
+    public async Task Blazor_websocket_requires_a_matching_browser_origin(string? origin)
+    {
+        await using var app = new TestHost(ConnectionString);
+        var client = app.Server.CreateWebSocketClient();
+        var uri = new Uri("wss://localhost:7206/_blazor");
+        client.ConfigureRequest = request =>
+        {
+            request.HttpContext.Connection.LocalIpAddress = IPAddress.Loopback;
+            request.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+            if (origin is not null)
+            {
+                request.Headers.Origin = origin;
+            }
+        };
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => client.ConnectAsync(uri, CancellationToken.None));
+        Assert.Contains("403", error.Message);
+
+        origin = "https://localhost:7206";
+        using var socket = await client.ConnectAsync(uri, CancellationToken.None);
+        Assert.Equal(System.Net.WebSockets.WebSocketState.Open, socket.State);
+    }
+
+    /// <summary>A local reverse proxy must not grant network clients access to the demo.</summary>
+    [Theory]
+    [InlineData("Forwarded", "for=192.0.2.1")]
+    [InlineData("X-Forwarded-For", "192.0.2.1")]
+    [InlineData("X-Forwarded-Proto", "https")]
+    [InlineData("X-Original-Proto", "http")]
+    public async Task Forwarded_requests_are_rejected(string header, string value)
+    {
+        await using var app = new TestHost(ConnectionString);
+        using var client = CreateClient(app);
+        client.DefaultRequestHeaders.Add(header, value);
+        using var response = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    private static HttpClient CreateClient(WebApplicationFactory<App> app, Action<ConnectionInfo>? configure = null)
+        => new(app.Server.CreateHandler(context =>
+        {
+            context.Connection.LocalIpAddress = IPAddress.Loopback;
+            context.Connection.RemoteIpAddress = IPAddress.Loopback;
+            configure?.Invoke(context.Connection);
+        }))
+        {
+            BaseAddress = new Uri("https://localhost")
+        };
 
     private sealed class TestHost(string connectionString, string environment = "Development", bool? seed = null) : WebApplicationFactory<App>
     {

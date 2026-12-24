@@ -62,9 +62,13 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
-# Local Skillscape SQLite database and sidecar files
-skillscape.db
-skillscape.db-*
+# Local SQLite files and sidecars, including custom DefaultConnection paths
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
