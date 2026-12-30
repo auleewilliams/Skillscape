@@ -62,6 +62,8 @@ try
     await MeasureAsync("Application", 100, () => members.BrowseAsync("erp 050", pageSize: pageSize));
     await MeasureAsync("Category", 345, () => members.BrowseAsync(category: SkillCategory.Technical, pageSize: pageSize));
     await MeasureAsync("Skill", 100, () => skills.FindMembersBySkillAsync("Skill 010", pageSize: pageSize));
+    await MeasureAsync("Skill level", 33, () =>
+        skills.FindMembersBySkillAsync("Skill 010", pageSize: pageSize, level: Proficiency.Expert));
 
     async Task MeasureAsync(string label, int expected, Func<Task<DirectoryResult>> read)
     {

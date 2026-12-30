@@ -125,7 +125,9 @@ Use the [sample directory](#try-the-sample-directory) to check
    or click the suggestion. The skill moves into the selector and the
    search field clears.
 2. Check the highlighted SQL levels in order. Zoë Example is Expert,
-   Casey Example is Intermediate and Alex Example is Beginner.
+   Casey Example is Intermediate and Alex Example is Beginner. Check
+   that **All levels** shows three people and each level shows one.
+   Select **Expert** to see only Zoë, then choose **All levels**.
 3. Type `cas` to narrow the SQL results to Casey. Clear just the text
    field to see all three again. Select **Domain Knowledge** to see
    the no-results message for SQL.
@@ -259,8 +261,8 @@ dotnet run --file specs/001-skillscape-app/examples/DirectoryProfile.cs --config
 
 The example creates and removes its own temporary SQLite file with 500
 synthetic members and 20 skills per member. It exercises the directory,
-name and application searches, category filter and exact skill search with
-the UI page size.
+name and application searches, category filtering and exact skill search
+with and without a level filter at the UI page size.
 It checks the result counts and exits unsuccessfully if a SQLite read takes
 50 ms or more. The first call and repeat times include EF and application
 work. See the [MVP validation measurements](checklists/milestone-08.md#sqlite-profiling)

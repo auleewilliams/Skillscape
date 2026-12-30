@@ -107,6 +107,38 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(expert.Id, Assert.Single(filtered.Members).Id);
     }
 
+    /// <summary>Counts use the exact skill and the same active SQLite snapshot as the cards.</summary>
+    [Fact]
+    public async Task Level_counts_track_proficiency_changes_and_archiving_across_directory_reads()
+    {
+        var other = new SkillInput("Billing", SkillCategory.DomainKnowledge, Proficiency.Expert, "Example ERP");
+        var alex = await _members.AddMemberAsync("Alex", skills: [Sql, other]);
+        var expert = await _members.AddMemberAsync("Blair", skills: [Sql with { Proficiency = Proficiency.Expert }, other]);
+        await _members.AddMemberAsync("Other", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+
+        Task<DirectoryResult> Experts() => _skills.FindMembersBySkillAsync("SQL", "erp", pageSize: 1, level: Proficiency.Expert);
+        var first = await Experts();
+        Assert.Equal(expert.Id, Assert.Single(first.Members).Id);
+        Assert.NotNull(first.LevelCounts);
+        Assert.Equal(1, first.LevelCounts[Proficiency.Beginner]);
+        Assert.Equal(1, first.LevelCounts[Proficiency.Expert]);
+        Assert.Equal(2, first.LevelCounts.Values.Sum());
+
+        await _members.ArchiveMemberAsync(expert.Id);
+        var empty = await Experts();
+        Assert.Empty(empty.Members);
+        Assert.NotNull(empty.LevelCounts);
+        Assert.Equal(1, empty.LevelCounts.Values.Sum());
+        Assert.Equal(1, empty.LevelCounts[Proficiency.Beginner]);
+        await _members.UpdateSkillProficiencyAsync(alex.Id, alex.Skills.Single(link => link.Skill.DisplayName == "SQL").SkillId, Proficiency.Expert);
+
+        var updated = await Experts();
+        Assert.Equal(alex.Id, Assert.Single(updated.Members).Id);
+        Assert.NotNull(updated.LevelCounts);
+        Assert.Equal(1, updated.LevelCounts.Values.Sum());
+        Assert.Equal(1, updated.LevelCounts[Proficiency.Expert]);
+    }
+
     /// <summary>The catalog entry survives removal of the last assignment without returning its former holder.</summary>
     [Fact]
     public async Task FindMembersBySkillAsync_reflects_edits_and_reports_no_matches_after_the_last_removal()

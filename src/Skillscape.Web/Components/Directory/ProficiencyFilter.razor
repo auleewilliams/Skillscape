@@ -1,0 +1,35 @@
+<div class="directory-levels">
+    <span>Proficiency</span>
+    <MudChipSet T="Proficiency?" Class="level-filter" SelectedValue="Value" SelectedValueChanged="ValueChanged"
+                SelectionMode="SelectionMode.SingleSelection" role="group" aria-label="@($"Proficiency in {Skill}")">
+        @foreach (var level in Levels)
+        {
+            var count = level is null ? Counts?.Values.Sum() : Counts?.GetValueOrDefault(level.Value);
+            <MudChip T="Proficiency?" Value="level" aria-pressed="@(Value == level ? "true" : "false")"
+                     Disabled="@(level is not null && level != Value && count == 0)">
+                @(level?.ToString() ?? "All levels")
+                <span class="level-count">@(count?.ToString() ?? "…")</span>
+            </MudChip>
+        }
+    </MudChipSet>
+</div>
+
+@code {
+    private static readonly Proficiency?[] Levels = [null, Proficiency.Expert, Proficiency.Intermediate, Proficiency.Beginner];
+
+    /// <summary>Display name of the exact skill these levels refer to.</summary>
+    [Parameter, EditorRequired]
+    public required string Skill { get; set; }
+
+    /// <summary>Matching holders across all pages, or null while counts are unavailable.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<Proficiency, int>? Counts { get; set; }
+
+    /// <summary>Level to show, or null for all levels.</summary>
+    [Parameter]
+    public Proficiency? Value { get; set; }
+
+    /// <summary>Reports a new level without changing the skill or other directory filters.</summary>
+    [Parameter]
+    public EventCallback<Proficiency?> ValueChanged { get; set; }
+}

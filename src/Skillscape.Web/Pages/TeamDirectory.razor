@@ -10,7 +10,7 @@
 <div class="directory-heading">
     <div>
         <h1>Team directory</h1>
-        <p>Choose a skill to find everyone who knows it, ranked by proficiency.</p>
+        <p id="directory-search-hint">Find people by name, role, department, skill or application.</p>
     </div>
     <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
@@ -28,8 +28,8 @@
                      MaxItems="@SkillService.SuggestionLimit"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                      AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
-                     aria-label="@SearchLabel" Placeholder="@SearchLabel" />
-    <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
+                     aria-label="Search directory" Placeholder="Search directory" aria-describedby="directory-search-hint" />
+    <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="SkillChangedAsync"
                Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
                aria-label="Filter by skill" Placeholder="@allSkillsLabel">
         <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
@@ -43,6 +43,11 @@
     {
         <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
                    OnClick="@(() => ResetFiltersAsync())">Clear filters</MudButton>
+    }
+    @if (State.Skill is { } selectedSkill)
+    {
+        <ProficiencyFilter Skill="@selectedSkill" Counts="@(_loading || _failed ? null : _result?.LevelCounts)"
+                           @bind-Value="State.Level" @bind-Value:after="FiltersChangedAsync" />
     }
 </MudPaper>
 
@@ -75,7 +80,9 @@ else if (_result is { } result)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
                 <h2 tabindex="-1" @ref="_resultsHeading">No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
-                <p>Try a different search or clear your filters.</p>
+                <p>@(State.Level is { } level && result.LevelCounts?.Values.Sum() > 0
+                    ? $"Switch from {level} to All levels to see the other matches."
+                    : "Try a different search or clear your filters.")</p>
             }
         </MudPaper>
     }
@@ -88,7 +95,11 @@ else if (_result is { } result)
                 @if (State.Skill is { } skill)
                 {
                     <text> with @skill</text>
-                    @if (result.MatchCount > 1)
+                    @if (State.Level is { } level)
+                    {
+                        <text> · @level</text>
+                    }
+                    else if (result.MatchCount > 1)
                     {
                         <text> · Expert first</text>
                     }
@@ -118,7 +129,6 @@ else if (_result is { } result)
 
 @code {
     private const string AllSkills = "All skills";
-    private const string SearchLabel = "Search by name, role, department, skill or application";
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
@@ -202,7 +212,13 @@ else if (_result is { } result)
         State.Skill = skill;
         State.Search = null;
         await _searchField.ClearAsync();
-        await FiltersChangedAsync();
+        await SkillChangedAsync();
+    }
+
+    private Task SkillChangedAsync()
+    {
+        State.Level = null;
+        return FiltersChangedAsync();
     }
 
     private async Task ResetFiltersAsync(string? skill = null)
@@ -255,7 +271,8 @@ else if (_result is { } result)
             }
 
             var result = State.Skill is { } skill
-                ? await Skills.FindMembersBySkillAsync(skill, State.Search, State.Category, State.Page, PageSize, request.Token)
+                ? await Skills.FindMembersBySkillAsync(skill, State.Search, State.Category, State.Page, PageSize,
+                    level: State.Level, cancellationToken: request.Token)
                 : await Members.BrowseAsync(State.Search, State.Category, page: State.Page, pageSize: PageSize,
                     cancellationToken: request.Token);
             if (!request.IsCancellationRequested)

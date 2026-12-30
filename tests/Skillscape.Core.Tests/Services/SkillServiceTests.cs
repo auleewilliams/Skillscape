@@ -59,6 +59,51 @@ public sealed class SkillServiceTests
         Assert.Empty((await service.FindMembersBySkillAsync("Missing")).Members);
     }
 
+    /// <summary>Count each active holder once at the selected skill's level after refinement, before paging.</summary>
+    [Fact]
+    public async Task Level_counts_ignore_other_skills_and_include_holders_outside_the_current_page()
+    {
+        var sql = new DirectorySkill("sql", "SQL", SkillCategory.Technical, Proficiency.Expert);
+        var sqlite = sql with { DisplayName = "SQLite" };
+        var beginner = sql with { Proficiency = Proficiency.Beginner };
+        _directory.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DirectoryQuery query, CancellationToken _) => Execute(query,
+                Member("Team Alex", sql), Member("Team Blair", sql), Member("Team Casey", beginner, sqlite),
+                Member("Team Drew", sqlite), Member("Other", sql), Archived("Team Former", sql)));
+        var service = new SkillService(_catalog.Object, _directory.Object);
+
+        var result = await service.FindMembersBySkillAsync(" SQL ", "team", SkillCategory.Technical,
+            page: 2, pageSize: 1, level: Proficiency.Expert);
+
+        Assert.Equal("Team Blair", Assert.Single(result.Members).Name);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(2, result.MatchCount);
+        Assert.Equal(5, result.ActiveCount);
+        Assert.NotNull(result.LevelCounts);
+        Assert.Equal(2, result.LevelCounts[Proficiency.Expert]);
+        Assert.Equal(1, result.LevelCounts[Proficiency.Beginner]);
+        Assert.Equal(3, result.LevelCounts.Values.Sum());
+
+        var empty = await service.FindMembersBySkillAsync("SQL", "team", page: 2, level: Proficiency.Intermediate);
+        Assert.Equal(1, empty.Page);
+        Assert.Empty(empty.Members);
+        Assert.Equal(0, empty.MatchCount);
+        Assert.Equal(result.LevelCounts, empty.LevelCounts);
+        var incompatible = await service.FindMembersBySkillAsync("SQL", category: SkillCategory.DomainKnowledge);
+        Assert.NotNull(incompatible.LevelCounts);
+        Assert.Empty(incompatible.LevelCounts);
+    }
+
+    /// <summary>Only declared proficiency levels may reach the reader.</summary>
+    [Fact]
+    public async Task Level_filter_rejects_invalid_proficiency_before_reading()
+    {
+        var service = new SkillService(_catalog.Object, _directory.Object);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            service.FindMembersBySkillAsync("SQL", level: (Proficiency)99));
+        _directory.VerifyNoOtherCalls();
+    }
+
     /// <summary>Reuse the first spelling and category, even if the proposed details differ.</summary>
     [Fact]
     public async Task FindOrCreateAsync_reuses_normalized_keys_and_creates_new_skills()

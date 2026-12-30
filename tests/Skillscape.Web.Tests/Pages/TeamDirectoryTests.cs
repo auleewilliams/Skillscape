@@ -22,7 +22,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 {
     private static readonly DirectorySkill Sql = new("sql", "SQL", SkillCategory.Technical, Proficiency.Expert);
     private static readonly DirectorySkill Payroll = new("payroll", "Payroll", SkillCategory.DomainKnowledge, Proficiency.Intermediate, "Example ERP");
-    private const string SearchInput = "input[aria-label='Search by name, role, department, skill or application']";
+    private const string SearchInput = "input[aria-label='Search directory']";
     private readonly Mock<ITeamDirectoryReader> _reader = new(MockBehavior.Strict);
     private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
@@ -91,6 +91,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         page.WaitForAssertion(() => Assert.NotNull(page.Find(".clear-filters")), TimeSpan.FromSeconds(3));
         page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
+        SelectLevel(page, "Expert");
         var pagination = page.FindComponent<MudPagination>();
         await page.InvokeAsync(() => pagination.Instance.SelectedChanged.InvokeAsync(2));
         Assert.Equal("Member 13", Assert.Single(page.FindAll(".member-card h2")).TextContent);
@@ -108,6 +109,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Equal("Member", page.Find(SearchInput).GetAttribute("value"));
         Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
         Assert.Equal(SkillCategory.Technical, page.FindComponent<CategoryFilter>().Instance.Value);
+        Assert.Contains("Expert", page.Find(".level-filter [aria-pressed=true]").TextContent);
     }
 
     /// <summary>Jump from a filtered card to all active holders, including people outside the previous search.</summary>
@@ -118,6 +120,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         state.Search = "Member";
         state.Category = SkillCategory.Technical;
         state.Skill = "C#";
+        state.Level = Proficiency.Expert;
         state.Page = 2;
         var members = Enumerable.Range(1, 13).Select(n => Member($"Member {n:D2}",
             Sql with { DisplayName = "C#" }, Sql with { Proficiency = Proficiency.Beginner })).ToArray();
@@ -136,6 +139,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
         Assert.Equal("Zoe", page.Find(".member-card h2").TextContent);
         Assert.Contains("14 members with SQL", page.Find(".directory-count").TextContent);
+        Assert.Contains("All levels", page.Find(".level-filter [aria-pressed=true]").TextContent);
         Assert.Contains("Page 1 of 2", page.Find(".directory-count").TextContent);
         Assert.Equal("Expert", page.Find(".skill-match .skill-level").TextContent.Trim());
         Assert.Equal("", page.Find(SearchInput).GetAttribute("value") ?? "");
@@ -178,6 +182,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         state.Search = "Casey";
         state.Category = SkillCategory.Technical;
         state.Skill = "SQL";
+        state.Level = Proficiency.Expert;
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo($"/member/{member.Id}");
         Mock.Get(Services.GetRequiredService<IMemberProfileStore>())
@@ -247,6 +252,17 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => page.Find(".clear-filters").Click());
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
         Assert.Equal("", field.Find("input").GetAttribute("value") ?? "");
+    }
+
+    /// <summary>Searchable fields remain visible on narrow displays and while typing.</summary>
+    [Fact]
+    public void Search_has_a_persistent_description_of_what_matches()
+    {
+        var page = Show(Member("River", Sql));
+        var input = page.FindComponent<MudAutocomplete<string>>().Find("input");
+        Assert.Equal("Search directory", input.GetAttribute("aria-label"));
+        var hint = page.Find($"#{input.GetAttribute("aria-describedby")}");
+        Assert.Contains("name, role, department, skill or application", hint.TextContent);
     }
 
     /// <summary>Make the reason for each match visible, including literal punctuation in user-entered text.</summary>
@@ -321,6 +337,86 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Equal(5, page.FindComponents<MemberCard>().Count);
         Assert.Empty(page.FindAll(".skill-match"));
         Assert.DoesNotContain("Expert first", page.Markup);
+    }
+
+    /// <summary>Counts include later pages and the chosen level belongs only to the selected skill.</summary>
+    [Fact]
+    public async Task Level_filter_counts_all_pages_and_can_be_changed_without_losing_the_skill()
+    {
+        var beginners = Enumerable.Range(1, 13).Select(n => Member($"Member {n:D2}", Sql with { Proficiency = Proficiency.Beginner }));
+        var page = Show([.. beginners, Member("Expert holder", Sql, Payroll), Member("Other", Payroll), Archived("Hidden", Sql)]);
+        Assert.Empty(page.FindAll(".level-filter"));
+        await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
+        Assert.NotNull(page.Find("[role=group][aria-label='Proficiency in SQL']"));
+        Assert.Equal(["14", "1", "0", "13"], page.FindAll(".level-count").Select(element => element.TextContent));
+        Assert.Contains("Intermediate", page.Find(".level-filter [aria-disabled=true]").TextContent);
+        Assert.Contains("All levels", page.Find(".level-filter [aria-pressed=true]").TextContent);
+        await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(2));
+        Assert.Contains("Page 2 of 2", page.Find(".directory-count").TextContent);
+
+        SelectLevel(page, "Expert");
+
+        Assert.Equal("Expert holder", Assert.Single(page.FindAll(".member-card h2")).TextContent);
+        Assert.Contains("Expert", page.Find(".level-filter [aria-pressed=true]").TextContent);
+        Assert.Contains("1 member with SQL", page.Find(".directory-count").TextContent);
+        Assert.Contains("Expert", page.Find(".directory-count").TextContent);
+        Assert.Equal(["14", "1", "0", "13"], page.FindAll(".level-count").Select(element => element.TextContent));
+        Assert.Empty(page.FindComponents<MudPagination>());
+
+        SelectLevel(page, "Beginner");
+        Assert.Contains("Page 1 of 2", page.Find(".directory-count").TextContent);
+        Assert.DoesNotContain("Expert first", page.Find(".directory-count").TextContent);
+        Assert.All(page.FindAll(".skill-match .skill-level"), badge => Assert.Equal("Beginner", badge.TextContent.Trim()));
+        await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("Payroll"));
+        Assert.Contains("All levels", page.Find(".level-filter [aria-pressed=true]").TextContent);
+        Assert.Equal(["2", "0", "2", "0"], page.FindAll(".level-count").Select(element => element.TextContent));
+        page.Find(".clear-filters").Click();
+        Assert.Empty(page.FindAll(".level-filter"));
+        Assert.Contains("15 members", page.Find(".directory-count").TextContent);
+    }
+
+    /// <summary>Keep a now-empty selection visible and easy to remove after another viewer edits a member.</summary>
+    [Fact]
+    public async Task Level_filter_reflects_text_and_live_edits_and_recovers_when_a_level_becomes_empty()
+    {
+        var member = Member("Alex", "Lead", "Finance", Sql);
+        var page = Show(member, Member("Blair", "Analyst", "Finance", Sql with { Proficiency = Proficiency.Beginner }),
+            Member("Other", Sql));
+        page.Find("button.skill-chip").Click();
+        SelectLevel(page, "Expert");
+        page.Find(SearchInput).Input("finance");
+        page.WaitForAssertion(() => Assert.Equal(["2", "1", "0", "1"],
+            page.FindAll(".level-count").Select(element => element.TextContent)), TimeSpan.FromSeconds(3));
+        Assert.Equal("Alex", Assert.Single(page.FindAll(".member-card h2")).TextContent);
+
+        member.Skills.Single().UpdateProficiency(Proficiency.Intermediate);
+        await page.InvokeAsync(() => Services.GetRequiredService<DirectoryUpdates>().NotifySaved(member.Id));
+
+        page.WaitForAssertion(() => Assert.Contains("Expert", page.Find(".directory-empty").TextContent));
+        Assert.Contains("SQL", page.Find(".directory-empty").TextContent);
+        Assert.Contains("Expert", page.Find(".level-filter [aria-pressed=true]").TextContent);
+        Assert.Equal(["2", "0", "1", "1"], page.FindAll(".level-count").Select(element => element.TextContent));
+        SelectLevel(page, "All levels");
+        Assert.Equal(["Alex", "Blair"], page.FindAll(".member-card h2").Select(heading => heading.TextContent));
+        Assert.Equal("finance", page.Find(SearchInput).GetAttribute("value"));
+        Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
+    }
+
+    /// <summary>Removing only the level cannot recover results when all counts are zero.</summary>
+    [Fact]
+    public void Empty_category_with_a_level_offers_to_clear_the_filters()
+    {
+        var page = Show(Member("Alex", Sql), Member("Blair", Payroll));
+        page.Find("button.skill-chip").Click();
+        SelectLevel(page, "Expert");
+        page.FindAll(".category-filter button").Single(b => b.TextContent.Contains("Domain")).Click();
+
+        Assert.Equal(["0", "0", "0", "0"], page.FindAll(".level-count").Select(element => element.TextContent));
+        Assert.Contains("clear your filters", page.Find(".directory-empty").TextContent);
+        Assert.DoesNotContain("All levels", page.Find(".directory-empty").TextContent);
+        page.Find(".clear-filters").Click();
+        Assert.Empty(page.FindAll(".level-filter"));
+        Assert.Equal(2, page.FindComponents<MemberCard>().Count);
     }
 
     /// <summary>A selected skill can lose its last assignment while the viewer is on the directory.</summary>
@@ -540,6 +636,9 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("Person 01", page.FindComponents<MemberCard>()[0].Markup);
         Assert.Contains("Person 12", page.FindComponents<MemberCard>()[^1].Markup);
     }
+
+    private static void SelectLevel(IRenderedComponent<IComponent> page, string level)
+        => page.FindAll(".level-filter button").Single(button => button.TextContent.Contains(level)).Click();
 
     private IRenderedComponent<TeamDirectory> Show(params TeamMember[] members)
     {
