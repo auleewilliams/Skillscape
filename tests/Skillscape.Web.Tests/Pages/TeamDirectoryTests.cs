@@ -87,14 +87,15 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var selected = members[^1];
         profiles.Setup(p => p.FindAsync(selected.Id, It.IsAny<CancellationToken>())).ReturnsAsync(selected);
         var page = Render<Routes>();
-        page.Find(SearchInput).Input("Member");
-        page.WaitForAssertion(() => Assert.NotNull(page.Find(".clear-filters")), TimeSpan.FromSeconds(3));
-        page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
+        await page.Find(SearchInput).InputAsync("Member");
+        await page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").ClickAsync(new());
+        Assert.Equal(SkillCategory.Technical, page.FindComponent<CategoryFilter>().Instance.Value);
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
-        SelectLevel(page, "Expert");
+        await SelectLevelAsync(page, "Expert");
         var pagination = page.FindComponent<MudPagination>();
         await page.InvokeAsync(() => pagination.Instance.SelectedChanged.InvokeAsync(2));
         Assert.Equal("Member 13", Assert.Single(page.FindAll(".member-card h2")).TextContent);
+        Assert.Equal("SQL", Assert.Single(page.FindComponents<SkillChip>()).Instance.Skill.DisplayName);
 
         var profile = page.Find("main .member-card a").GetAttribute("href");
         await page.InvokeAsync(() => navigation.NavigateTo(profile!));
@@ -249,7 +250,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
         Assert.Empty(page.FindComponents<MemberCard>());
         Assert.DoesNotContain("Add the first team member", page.Markup);
-        await page.InvokeAsync(() => page.Find(".clear-filters").Click());
+        await ClearFiltersAsync(page);
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
         Assert.Equal("", field.Find("input").GetAttribute("value") ?? "");
     }
@@ -272,19 +273,19 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     [InlineData("Fina", ".member-details", "Fina")]
     [InlineData("C++", ".skill-label", "C++")]
     [InlineData("eRp", ".skill-application", "ERP")]
-    public void Directory_search_highlights_the_matching_field_and_clears_it(string search, string field, string match)
+    public async Task Directory_search_highlights_the_matching_field_and_clears_it(string search, string field, string match)
     {
         var page = Show(Member("River", "Analyst", "Finance", Sql with { DisplayName = "C++" }, Payroll),
             Member("Other"), Archived("Hidden", Payroll));
-        var input = page.FindComponent<MudAutocomplete<string>>().Find("input");
-        input.Input(search);
+        await page.Find(SearchInput).InputAsync(search);
 
         page.WaitForAssertion(() => Assert.Single(page.FindComponents<MemberCard>()), TimeSpan.FromSeconds(3));
         Assert.Equal(match, page.Find($".member-card {field} mark").TextContent);
         Assert.Equal(search, page.Find(SearchInput).GetAttribute("value"));
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
         Assert.Empty(page.FindAll("mark"));
-        Assert.Equal(2, page.FindComponents<MemberCard>().Count);
+        Assert.Equal("", page.Find(SearchInput).GetAttribute("value") ?? "");
+        Assert.Equal(["Other", "River"], page.FindAll(".member-card h2").Select(heading => heading.TextContent));
     }
 
     /// <summary>Only highlight text. Never interpret a member's details or application as markup.</summary>
@@ -333,7 +334,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         input.Input("cas");
         page.WaitForAssertion(() => Assert.Equal("Casey", Assert.Single(page.FindAll(".member-card h2")).TextContent),
             TimeSpan.FromSeconds(3));
-        await page.InvokeAsync(() => page.Find(".clear-filters").ClickAsync(new()));
+        await ClearFiltersAsync(page);
         Assert.Equal(5, page.FindComponents<MemberCard>().Count);
         Assert.Empty(page.FindAll(".skill-match"));
         Assert.DoesNotContain("Expert first", page.Markup);
@@ -354,7 +355,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => page.FindComponent<MudPagination>().Instance.SelectedChanged.InvokeAsync(2));
         Assert.Contains("Page 2 of 2", page.Find(".directory-count").TextContent);
 
-        SelectLevel(page, "Expert");
+        await SelectLevelAsync(page, "Expert");
 
         Assert.Equal("Expert holder", Assert.Single(page.FindAll(".member-card h2")).TextContent);
         Assert.Contains("Expert", page.Find(".level-filter [aria-pressed=true]").TextContent);
@@ -363,14 +364,14 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Equal(["14", "1", "0", "13"], page.FindAll(".level-count").Select(element => element.TextContent));
         Assert.Empty(page.FindComponents<MudPagination>());
 
-        SelectLevel(page, "Beginner");
+        await SelectLevelAsync(page, "Beginner");
         Assert.Contains("Page 1 of 2", page.Find(".directory-count").TextContent);
         Assert.DoesNotContain("Expert first", page.Find(".directory-count").TextContent);
         Assert.All(page.FindAll(".skill-match .skill-level"), badge => Assert.Equal("Beginner", badge.TextContent.Trim()));
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("Payroll"));
         Assert.Contains("All levels", page.Find(".level-filter [aria-pressed=true]").TextContent);
         Assert.Equal(["2", "0", "2", "0"], page.FindAll(".level-count").Select(element => element.TextContent));
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
         Assert.Empty(page.FindAll(".level-filter"));
         Assert.Contains("15 members", page.Find(".directory-count").TextContent);
     }
@@ -382,8 +383,8 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var member = Member("Alex", "Lead", "Finance", Sql);
         var page = Show(member, Member("Blair", "Analyst", "Finance", Sql with { Proficiency = Proficiency.Beginner }),
             Member("Other", Sql));
-        page.Find("button.skill-chip").Click();
-        SelectLevel(page, "Expert");
+        await page.Find("button.skill-chip").ClickAsync(new());
+        await SelectLevelAsync(page, "Expert");
         page.Find(SearchInput).Input("finance");
         page.WaitForAssertion(() => Assert.Equal(["2", "1", "0", "1"],
             page.FindAll(".level-count").Select(element => element.TextContent)), TimeSpan.FromSeconds(3));
@@ -396,7 +397,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("SQL", page.Find(".directory-empty").TextContent);
         Assert.Contains("Expert", page.Find(".level-filter [aria-pressed=true]").TextContent);
         Assert.Equal(["2", "0", "1", "1"], page.FindAll(".level-count").Select(element => element.TextContent));
-        SelectLevel(page, "All levels");
+        await SelectLevelAsync(page, "All levels");
         Assert.Equal(["Alex", "Blair"], page.FindAll(".member-card h2").Select(heading => heading.TextContent));
         Assert.Equal("finance", page.Find(SearchInput).GetAttribute("value"));
         Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
@@ -404,17 +405,17 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>Removing only the level cannot recover results when all counts are zero.</summary>
     [Fact]
-    public void Empty_category_with_a_level_offers_to_clear_the_filters()
+    public async Task Empty_category_with_a_level_offers_to_clear_the_filters()
     {
         var page = Show(Member("Alex", Sql), Member("Blair", Payroll));
-        page.Find("button.skill-chip").Click();
-        SelectLevel(page, "Expert");
-        page.FindAll(".category-filter button").Single(b => b.TextContent.Contains("Domain")).Click();
+        await page.Find("button.skill-chip").ClickAsync(new());
+        await SelectLevelAsync(page, "Expert");
+        await page.FindAll(".category-filter button").Single(b => b.TextContent.Contains("Domain")).ClickAsync(new());
 
         Assert.Equal(["0", "0", "0", "0"], page.FindAll(".level-count").Select(element => element.TextContent));
         Assert.Contains("clear your filters", page.Find(".directory-empty").TextContent);
         Assert.DoesNotContain("All levels", page.Find(".directory-empty").TextContent);
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
         Assert.Empty(page.FindAll(".level-filter"));
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
     }
@@ -438,7 +439,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("Payroll", page.Find(".directory-empty").TextContent);
         Assert.Empty(page.FindComponents<MemberCard>());
         Assert.DoesNotContain("Add the first team member", page.Markup);
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
         Assert.Equal("Taylor", Assert.Single(page.FindAll(".member-card h2")).TextContent);
     }
 
@@ -476,13 +477,13 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>Clear filters also discards a draft that has not reached the directory reader.</summary>
     [Fact]
-    public void Clearing_filters_cancels_unfinished_typing()
+    public async Task Clearing_filters_cancels_unfinished_typing()
     {
         var page = Show(Member("River", Sql), Member("Sam", Payroll));
-        page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
+        await page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").ClickAsync(new());
         var search = page.Find(SearchInput);
         search.Input("Sam");
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
 
         Assert.Equal("", search.GetAttribute("value") ?? "");
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
@@ -495,7 +496,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     {
         var page = Show(Member("Robin", Sql, Payroll), Member("Sam", Sql), Member("No skills"));
         var category = page.FindComponent<CategoryFilter>();
-        category.FindAll(".mud-chip").Single(c => c.TextContent.Contains("Technical")).Click();
+        await category.FindAll(".mud-chip").Single(c => c.TextContent.Contains("Technical")).ClickAsync(new());
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
         Assert.All(page.FindComponents<SkillChip>(), chip => Assert.Contains("SQL", chip.Markup));
 
@@ -503,10 +504,10 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => skills.Instance.ValueChanged.InvokeAsync("Payroll"));
         Assert.Contains("No members match your search", page.Markup);
         Assert.Empty(page.FindComponents<MemberCard>());
-        category.FindAll(".mud-chip").Single(c => c.TextContent.Contains("Domain Knowledge")).Click();
+        await category.FindAll(".mud-chip").Single(c => c.TextContent.Contains("Domain Knowledge")).ClickAsync(new());
         Assert.Contains("Robin", Assert.Single(page.FindComponents<MemberCard>()).Markup);
         Assert.Contains("Payroll", Assert.Single(page.FindComponents<SkillChip>()).Markup);
-        page.FindAll("button").Single(b => b.TextContent.Contains("Clear filters")).Click();
+        await page.FindAll("button").Single(b => b.TextContent.Contains("Clear filters")).ClickAsync(new());
         Assert.Equal(3, page.FindComponents<MemberCard>().Count);
     }
 
@@ -534,7 +535,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
     /// <summary>Show a useful first step before any active profiles exist.</summary>
     [Fact]
-    public void Empty_directory_guides_the_first_addition()
+    public async Task Empty_directory_guides_the_first_addition()
     {
         var page = Show();
         Assert.Contains("Add the first team member", page.Markup);
@@ -544,7 +545,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
         page.Find(SearchInput).Input("Unknown skill");
         page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
-        page.Find(".clear-filters").Click();
+        await ClearFiltersAsync(page);
         Assert.Contains("Add the first team member", page.Markup);
     }
 
@@ -637,8 +638,11 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Contains("Person 12", page.FindComponents<MemberCard>()[^1].Markup);
     }
 
-    private static void SelectLevel(IRenderedComponent<IComponent> page, string level)
-        => page.FindAll(".level-filter button").Single(button => button.TextContent.Contains(level)).Click();
+    private static Task ClearFiltersAsync(IRenderedComponent<IComponent> page)
+        => page.Find(".clear-filters").ClickAsync(new());
+
+    private static Task SelectLevelAsync(IRenderedComponent<IComponent> page, string level)
+        => page.FindAll(".level-filter button").Single(button => button.TextContent.Contains(level)).ClickAsync(new());
 
     private IRenderedComponent<TeamDirectory> Show(params TeamMember[] members)
     {
