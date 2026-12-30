@@ -162,14 +162,14 @@ main .mud-button {
     white-space: normal;
 }
 
-.directory-filters .category-filter {
+.directory-filters :is(.category-filter, .level-filter) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
 }
 
-.category-filter .mud-chip {
+:is(.category-filter, .level-filter) .mud-chip {
     margin: 0;
     height: 2.25rem;
     font-size: 0.875rem;
@@ -178,10 +178,47 @@ main .mud-button {
     color: var(--muted);
 }
 
-.category-filter .mud-chip[aria-pressed="true"] {
+:is(.category-filter, .level-filter) .mud-chip[aria-pressed="true"] {
     background: #d9f1ec;
     box-shadow: inset 0 0 0 1px var(--accent);
     color: #00584d;
+}
+
+.directory-levels {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.level-count {
+    margin-inline-start: 0.5rem;
+    padding: 0.125rem 0.4rem;
+    min-width: 1.35rem;
+    border-radius: 1rem;
+    background: white;
+    font: 650 0.8125rem/1.35 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.level-filter .mud-chip[aria-pressed="true"] .level-count {
+    background: var(--accent);
+    color: white;
+}
+
+.level-filter .mud-chip[aria-disabled="true"] {
+    opacity: 1;
+    background: transparent;
+    border: 1px dashed var(--border);
+}
+
+.level-filter .mud-chip[aria-disabled="true"] .level-count {
+    background: #f0f4f6;
 }
 
 .directory-filters .clear-filters {
@@ -221,12 +258,15 @@ main .mud-button {
     font-weight: 650;
 }
 
+.directory-count, .directory-empty h2, .directory-filters + .mud-alert [tabindex="-1"] {
+    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
+}
+
 .directory-count {
     display: flex;
     justify-content: space-between;
     gap: 0.5rem 1rem;
     flex-wrap: wrap;
-    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
     margin-bottom: 0.875rem;
     font-size: 0.9375rem;
     font-weight: 600;
@@ -238,6 +278,12 @@ main .mud-button {
 
 .member-card {
     height: 100%;
+}
+
+.member-card mark {
+    color: var(--ink);
+    background: #ffe59a;
+    border-radius: 0.15rem;
 }
 
 .member-content {
@@ -266,9 +312,12 @@ main .mud-button {
     box-shadow: 0 0 0 1px var(--accent), 0 3px 12px #173f4f12;
 }
 
-.member-card .show-skills {
+.member-card .show-skills, .member-card button.skill-chip {
     position: relative;
     z-index: 1;
+}
+
+.member-card .show-skills {
     font-size: 0.875rem;
     margin: 0.25rem 0 -0.5rem -0.5rem;
     min-height: 2.25rem;
@@ -327,8 +376,8 @@ main .mud-button {
 }
 
 .skill-list {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
 }
 
@@ -355,6 +404,36 @@ main .mud-button {
 .skill-chip .mud-chip-content {
     flex-wrap: wrap;
     gap: 0.2rem 0.5rem;
+}
+
+button.skill-chip {
+    max-width: 100%;
+    text-align: start;
+}
+
+button.skill-chip .find-skill {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+}
+
+.member-card .skill-chip .mud-chip-content {
+    width: 100%;
+}
+
+.member-card .skill-label {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.member-card .skill-application {
+    display: inline-block;
+    max-width: 100%;
+}
+
+button.skill-chip:is(:hover, :focus-visible) .skill-label {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
 }
 
 .skill-application, .skill-level {

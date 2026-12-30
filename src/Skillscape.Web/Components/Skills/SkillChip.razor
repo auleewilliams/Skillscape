@@ -1,12 +1,15 @@
-<MudChip T="string" Class="@ChipClass" Size="Size.Small" Ripple="false">
+<MudChip T="string" Class="@ChipClass" Size="Size.Small" Ripple="false"
+         title="@($"Find everyone with {Skill.DisplayName}")" OnClick="@(() => FindHolders.InvokeAsync(Skill.DisplayName))">
     <span class="skill-label">
-        @Skill.DisplayName
+        <MudHighlighter Text="@Skill.DisplayName" HighlightedText="@Search" />
         @if (Skill.BusinessApplication is { } application)
         {
-            <span class="skill-application">@($" ({application})")</span>
+            @(" ")<span class="skill-application">(<MudHighlighter Text="@application" HighlightedText="@Search" />)</span>
         }
     </span>
     <span class="skill-level">@($" {Skill.Proficiency}")</span>
+    <MudIcon Icon="@Icons.Material.Outlined.Search" Class="find-skill" aria-hidden="true" />
+    <span class="mud-sr-only">Find everyone with this skill</span>
 </MudChip>
 
 @code {
@@ -14,9 +17,17 @@
     [Parameter, EditorRequired]
     public required DirectorySkill Skill { get; set; }
 
+    /// <summary>Requests an exact directory search for the displayed skill.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<string> FindHolders { get; set; }
+
     /// <summary>Emphasizes the proficiency used to rank an exact search result.</summary>
     [Parameter]
     public bool IsMatch { get; set; }
+
+    /// <summary>Partial directory search to highlight in the skill and application names.</summary>
+    [Parameter]
+    public string? Search { get; set; }
 
     private string ChipClass => MudBlazor.Utilities.CssBuilder.Default("skill-chip")
         .AddClass(Skill.Category == SkillCategory.Technical ? "skill-technical" : "skill-domain")

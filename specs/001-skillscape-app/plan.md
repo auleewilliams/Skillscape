@@ -33,6 +33,9 @@ Build a browser-based internal web application that replaces a team skills Excel
 | V — Clean Architecture | PASS | Web references Data and Core. Data references Core. Core has no infrastructure dependencies. |
 | Security & Data | Open | The constitution requires authentication, authorization and encryption of sensitive data. No deployment or real personnel data until the team resolves the conflict with FR-002. |
 
+The [directory discovery checks](#directory-discovery-t065t067) extend
+the MVP verification under the same local access restriction.
+
 ### Local security review
 
 Branch `t3/security-review-fixes` follows the [local-only restriction](checklists/requirements.md#access-policy)
@@ -206,6 +209,40 @@ implementation and recorded its initial checks. The
   contrast. Measure the directory's actual paged operations on a migrated
   SQLite file with 500 members and 10,000 assignments. Separate first-use
   costs from repeated timings. Verify the quickstart from a fresh checkout.
+
+## Directory discovery (T065–T067)
+
+Branch `t3/ux-improvements-pr` extends [US1, US3 and US4](spec.md#user-scenarios--testing-mandatory)
+under [FR-006 and FR-012](spec.md#functional-requirements). Follow the
+[directory contract](contracts/ui-routes.md#get-) and the
+[Constitution Check](#constitution-check). Keep synthetic data on local HTTPS.
+
+- Match roles and departments alongside names in Core. Score an application
+  match like a skill match in the selected category. Use the same Unicode
+  comparison for application names in memory and in SQLite. Match catalog
+  entries once in a subquery so a popular application does not require a
+  comparison for each assignment. Highlight literal matches on cards and
+  keep relevant skills visible before expansion.
+- Use the shared skill chip on cards and profiles to start an exact search.
+  Keep search state in the viewer's circuit and leave ordinary profile links,
+  the back link and form controls independent of this action.
+- Count proficiency levels on the filtered set of exact skill holders before
+  narrowing to one level and paging. Reuse the existing candidate projection
+  and SQLite snapshot. Load assignments only for the resulting page.
+  `ProficiencyFilter` uses the same MudBlazor chips as the category filter
+  to show counts and an **All levels** choice. The profile editor still
+  requires a single declared level.
+
+**Local verification, 2026-12-30.** Each change began with failing tests.
+The Release build, formatting and all 245 tests passed. Core covered 297
+of 298 lines. EF found no pending model changes. The slowest individual
+read in the [SQLite profiler](quickstart.md#profile-the-directory) took
+24.55 ms in a sequential run with 500 members and 10,000 assignments.
+
+The [directory walkthrough](quickstart.md#try-directory-discovery) covers
+the three changes. Keyboard and layout checks ran in Chromium, Firefox and
+WebKit. Two Chromium tabs verified live counts after edits and archiving.
+Manual screen reader testing remains open. Full WCAG conformance is unverified.
 
 ## Project Structure
 

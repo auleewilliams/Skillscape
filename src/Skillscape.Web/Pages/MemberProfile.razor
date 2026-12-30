@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject TeamMemberService Members
 @inject DirectoryUpdates Updates
+@inject DirectoryState State
+@inject NavigationManager Navigation
 
 <PageTitle>Team member profile | Skillscape</PageTitle>
 <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
@@ -45,10 +47,11 @@ else if (_profile.Member.Skills.Count == 0)
 }
 else
 {
+    <p>Select a skill to find everyone who knows it.</p>
     <div class="profile-groups">
         @foreach (var group in _profile.Member.GetSkillsByCategory())
         {
-            <SkillCategoryGroup @key="group.Key" Assignments="group" />
+            <SkillCategoryGroup @key="group.Key" Assignments="group" FindHolders="FindHolders" />
         }
     </div>
 }
@@ -63,6 +66,12 @@ else
 
     private string Heading => _profile.Member?.Name ?? (_profile.NotFound ? "Member not found" : "Team member profile");
     private string EditLink => $"/member/{Id}/edit";
+
+    private void FindHolders(string skill)
+    {
+        State.Reset(skill);
+        Navigation.NavigateTo("/");
+    }
 
     /// <inheritdoc />
     protected override Task OnParametersSetAsync() => LoadAsync();

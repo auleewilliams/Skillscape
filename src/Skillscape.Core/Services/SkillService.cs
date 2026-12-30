@@ -13,13 +13,14 @@ public sealed class SkillService(ISkillCatalog catalog, ITeamDirectoryReader dir
 
     /// <summary>
     /// Finds active members with the exact normalized skill, highest proficiency first.
-    /// Optional text and category filters narrow the matches before paging.
+    /// Count levels after text and category filtering, then optionally select one level before paging.
     /// </summary>
     public Task<DirectoryResult> FindMembersBySkillAsync(string skillName, string? search = null,
-        SkillCategory? category = null, int page = 1, int pageSize = int.MaxValue, CancellationToken cancellationToken = default)
+        SkillCategory? category = null, int page = 1, int pageSize = int.MaxValue, Proficiency? level = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(skillName);
-        var query = new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize);
+        var query = new DirectoryQuery(search, category, skillName, namesOnly: false, page, pageSize, level: level);
         return directory.ReadAsync(query, cancellationToken);
     }
 

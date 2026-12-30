@@ -108,6 +108,48 @@ public sealed class TeamMemberServiceTests
         Assert.Empty((await service.BrowseAsync(skillName: "sq")).Members);
     }
 
+    /// <summary>People can be found by their team or job even if they have no skills. Name lookup stays narrow.</summary>
+    [Fact]
+    public async Task BrowseAsync_finds_roles_and_departments_without_broadening_name_or_exact_skill_lookups()
+    {
+        var analyst = Member("Alex", "SQL analyst", "Finançe", Sql);
+        var trainer = Member("Blair", "SQL trainer", "Finançe");
+        var former = Member("Casey", "Analyst", "Finançe", Sql);
+        former.Archive();
+        var service = Create(trainer, analyst, former, Member("Other"));
+
+        var team = await service.BrowseAsync("  NANÇ  ");
+        Assert.Equal([analyst.Id, trainer.Id], team.Members.Select(m => m.Id));
+        Assert.Equal(trainer.Id, Assert.Single((await service.BrowseAsync("TrAin")).Members).Id);
+        Assert.Equal(analyst.Id, Assert.Single((await service.BrowseAsync("nanÇ", SkillCategory.Technical)).Members).Id);
+        Assert.Equal(analyst.Id, Assert.Single((await service.BrowseAsync("ALYST", skillName: "SQL")).Members).Id);
+        Assert.Empty((await service.BrowseAsync("trainer", skillName: "SQL")).Members);
+        Assert.Empty(await service.SearchByNameAsync("Finançe"));
+        Assert.Empty(await service.SearchByNameAsync("analyst"));
+    }
+
+    /// <summary>Matching an application promotes that assignment and uses its proficiency for ranking.</summary>
+    [Fact]
+    public async Task BrowseAsync_ranks_application_matches_and_keeps_the_best_match_visible_on_compact_cards()
+    {
+        var operations = Payroll with { DisplayName = "Operations", BusinessApplication = "Équipe 100%_+" };
+        var planning = operations with { DisplayName = "Planning", Proficiency = Proficiency.Beginner };
+        var expert = Member("Zoe", Sql, operations, planning,
+            Payroll with { DisplayName = "Accounts" }, Payroll with { DisplayName = "Billing" },
+            Payroll with { DisplayName = "Forecasts" });
+        var beginner = Member("Blair", Sql, planning);
+        var byRole = Member("Alex", "Équipe 100%_+ lead", null);
+        var service = Create(byRole, beginner, expert, Archived("Former", operations));
+
+        var result = await service.BrowseAsync("  éQUiPe 100%_+ ");
+        Assert.Equal([expert.Id, beginner.Id, byRole.Id], result.Members.Select(m => m.Id));
+        Assert.Equal(["Operations", "Planning"], result.Members[0].Skills.Take(2).Select(s => s.DisplayName));
+        Assert.Empty((await service.BrowseAsync("équipe", SkillCategory.Technical)).Members);
+        Assert.Equal(2, (await service.BrowseAsync("équipe", skillName: "SQL")).MatchCount);
+        Assert.Empty(await service.SearchByNameAsync("équipe"));
+        Assert.Empty((await service.BrowseAsync("100%_x")).Members);
+    }
+
     /// <summary>Selected and matching skills stay visible in a compact list, including the highest ranked match.</summary>
     [Fact]
     public async Task BrowseAsync_orders_skills_for_each_card_by_relevance_then_name()

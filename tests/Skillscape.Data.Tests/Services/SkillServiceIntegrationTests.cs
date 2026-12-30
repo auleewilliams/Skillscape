@@ -46,6 +46,31 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    /// <summary>SQLite must find literal Unicode application text with or without an exact skill filter.</summary>
+    [Fact]
+    public async Task Directory_text_search_matches_profile_details_and_applications_before_paging()
+    {
+        var billing = new SkillInput("Billing", SkillCategory.DomainKnowledge, Proficiency.Beginner, "Équipe_100%");
+        var analyst = await _members.AddMemberAsync("Alex", "Analyst", "Business", [Sql, billing]);
+        var lead = await _members.AddMemberAsync("Zoe", "Team lead", "Business",
+            [Sql, billing with { Proficiency = Proficiency.Expert }]);
+        var former = await _members.AddMemberAsync("Former", "Analyst", "Business", [Sql, billing]);
+        await _members.ArchiveMemberAsync(former.Id);
+        await _members.AddMemberAsync("Other", skills: [Sql]);
+
+        var first = await _members.BrowseAsync("  éQUiPE_100% ", pageSize: 1);
+        Assert.Equal(2, first.MatchCount);
+        Assert.Equal(lead.Id, Assert.Single(first.Members).Id);
+        Assert.Equal("Billing", first.Members[0].Skills[0].DisplayName);
+        Assert.Equal(analyst.Id, Assert.Single((await _members.BrowseAsync("ALySt")).Members).Id);
+        Assert.Equal(2, (await _skills.FindMembersBySkillAsync("SQL", "BUSIN")).MatchCount);
+        Assert.Equal(2, (await _skills.FindMembersBySkillAsync("SQL", "équipe")).MatchCount);
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQL", "équipe", SkillCategory.Technical)).Members);
+        Assert.Empty((await _members.BrowseAsync("équipeX100")).Members);
+        Assert.Empty((await _members.BrowseAsync("équipe", SkillCategory.Technical)).Members);
+        Assert.Empty(await _members.SearchByNameAsync("Business"));
+    }
+
     /// <summary>SQLite ranks the exact active assignments before paging, ignoring similar skills and names.</summary>
     [Fact]
     public async Task FindMembersBySkillAsync_orders_in_SQLite_and_preserves_the_selected_level_across_pages()
@@ -80,6 +105,38 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         Assert.Empty((await _skills.FindMembersBySkillAsync("SQL", category: SkillCategory.DomainKnowledge)).Members);
         var filtered = await _skills.FindMembersBySkillAsync("SQL", search: "ZOË", category: SkillCategory.Technical);
         Assert.Equal(expert.Id, Assert.Single(filtered.Members).Id);
+    }
+
+    /// <summary>Counts use the exact skill and the same active SQLite snapshot as the cards.</summary>
+    [Fact]
+    public async Task Level_counts_track_proficiency_changes_and_archiving_across_directory_reads()
+    {
+        var other = new SkillInput("Billing", SkillCategory.DomainKnowledge, Proficiency.Expert, "Example ERP");
+        var alex = await _members.AddMemberAsync("Alex", skills: [Sql, other]);
+        var expert = await _members.AddMemberAsync("Blair", skills: [Sql with { Proficiency = Proficiency.Expert }, other]);
+        await _members.AddMemberAsync("Other", skills: [Sql with { Proficiency = Proficiency.Expert }]);
+
+        Task<DirectoryResult> Experts() => _skills.FindMembersBySkillAsync("SQL", "erp", pageSize: 1, level: Proficiency.Expert);
+        var first = await Experts();
+        Assert.Equal(expert.Id, Assert.Single(first.Members).Id);
+        Assert.NotNull(first.LevelCounts);
+        Assert.Equal(1, first.LevelCounts[Proficiency.Beginner]);
+        Assert.Equal(1, first.LevelCounts[Proficiency.Expert]);
+        Assert.Equal(2, first.LevelCounts.Values.Sum());
+
+        await _members.ArchiveMemberAsync(expert.Id);
+        var empty = await Experts();
+        Assert.Empty(empty.Members);
+        Assert.NotNull(empty.LevelCounts);
+        Assert.Equal(1, empty.LevelCounts.Values.Sum());
+        Assert.Equal(1, empty.LevelCounts[Proficiency.Beginner]);
+        await _members.UpdateSkillProficiencyAsync(alex.Id, alex.Skills.Single(link => link.Skill.DisplayName == "SQL").SkillId, Proficiency.Expert);
+
+        var updated = await Experts();
+        Assert.Equal(alex.Id, Assert.Single(updated.Members).Id);
+        Assert.NotNull(updated.LevelCounts);
+        Assert.Equal(1, updated.LevelCounts.Values.Sum());
+        Assert.Equal(1, updated.LevelCounts[Proficiency.Expert]);
     }
 
     /// <summary>The catalog entry survives removal of the last assignment without returning its former holder.</summary>

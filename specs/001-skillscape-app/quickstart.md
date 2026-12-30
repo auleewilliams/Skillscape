@@ -88,6 +88,30 @@ directly, without a proxy or tunnel. HTTP redirects when a secure port
 is available and returns 403 otherwise. An environment name such as
 `Production` does not enable remote access.
 
+## Try directory discovery
+
+Use the ten synthetic Development profiles. To keep an existing database
+untouched, stop the host and run this from the repository root in a POSIX
+shell. Each run uses a new temporary directory.
+
+```sh
+scratch="$(mktemp -d)" &&
+  ConnectionStrings__DefaultConnection="Data Source=$scratch/skillscape.db" \
+  dotnet run --project src/Skillscape.Web
+```
+
+1. Open [the directory](https://localhost:7206) and type `ERP`. Look for
+   the highlighted **ERP** under Payroll on Casey's and Morgan's cards.
+   Try `Finance` for their department or `engineer` for three roles.
+2. Type `ERP` again. Select **SQL** on Casey's card. The previous text
+   clears and all three SQL holders appear, with Drew first.
+3. Select **Expert**. Only Drew remains, and the counts still show one
+   person at each level. Open Drew's profile and select **Python** to see
+   Drew, Ellis and Riley across all levels.
+
+Use **Back to directory** on a profile to keep your existing filters and
+page instead of starting a new skill search. Stop the host with Ctrl+C.
+
 ## Try the sample directory
 
 Stop any running host first. From the repository root, run these commands
@@ -110,7 +134,10 @@ scratch="$(mktemp -d)" &&
    to see the no-results state.
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
-4. Clear the filters. Keep the host running for the profile walkthroughs
+4. Clear the filters and type `ERP`. Both Payroll holders appear with the
+   application match highlighted. Replace it with `Operations` to find the
+   analyst by department, then `engineer` to find two people by role.
+5. Clear the filters. Keep the host running for the profile walkthroughs
    or stop it with Ctrl+C.
 
 ## Find who knows a skill
@@ -118,18 +145,23 @@ scratch="$(mktemp -d)" &&
 Use the [sample directory](#try-the-sample-directory) to check
 [Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7).
 
-1. Type `sq` in **Search by name or skill**. Choose **SQL** with Enter
+1. Type `sq` in the directory search box. Choose **SQL** with Enter
    or click the suggestion. The skill moves into the selector and the
    search field clears.
 2. Check the highlighted SQL levels in order. Zoë Example is Expert,
-   Casey Example is Intermediate and Alex Example is Beginner.
+   Casey Example is Intermediate and Alex Example is Beginner. Check
+   that **All levels** shows three people and each level shows one.
+   Select **Expert** to see only Zoë, then choose **All levels**.
 3. Type `cas` to narrow the SQL results to Casey. Clear just the text
    field to see all three again. Select **Domain Knowledge** to see
    the no-results message for SQL.
 4. Choose **Clear filters**, type `pay` and select **Payroll**.
    The payroll manager appears first. Open the analyst's card to see
    both Payroll and SQL. **Back to directory** restores the Payroll search.
-5. Clear the filters and type `Unknown skill`. Check for **No members
+5. Select **SQL** on the analyst's card. All three SQL holders should appear.
+   Open the analyst's profile and select **Payroll** with Tab and Enter.
+   The directory should show both Payroll holders, with the manager first.
+6. Clear the filters and type `Unknown skill`. Check for **No members
    match your search**, then clear the filters again.
 
 ## View a member profile
@@ -253,7 +285,8 @@ dotnet run --file specs/001-skillscape-app/examples/DirectoryProfile.cs --config
 
 The example creates and removes its own temporary SQLite file with 500
 synthetic members and 20 skills per member. It exercises the directory,
-name search, category filter and exact skill search with the UI page size.
+name and application searches, category filtering and exact skill search
+with and without a level filter at the UI page size.
 It checks the result counts and exits unsuccessfully if a SQLite read takes
 50 ms or more. The first call and repeat times include EF and application
 work. See the [MVP validation measurements](checklists/milestone-08.md#sqlite-profiling)

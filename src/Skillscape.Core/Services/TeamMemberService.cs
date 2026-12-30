@@ -28,7 +28,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
     public async Task<IReadOnlyList<DirectoryMember>> FilterByCategoryAsync(SkillCategory category, CancellationToken cancellationToken = default)
         => (await BrowseAsync(category: category, cancellationToken: cancellationToken)).Members;
 
-    /// <summary>Combines name or skill text with an optional category and exact skill selection.</summary>
+    /// <summary>Searches member details, skills and business applications with optional category and exact skill filters.</summary>
     public Task<DirectoryResult> BrowseAsync(
         string? search = null,
         SkillCategory? category = null,

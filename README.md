@@ -3,12 +3,16 @@
 Skillscape is an internal team skills directory for finding colleagues with
 technical expertise or knowledge of business applications.
 
-Browse active teammates, search by name or skill, and filter by category.
-Choose a suggested skill to [find everyone who knows it](specs/001-skillscape-app/quickstart.md#find-who-knows-a-skill).
-Results list experts first and highlight the matching proficiency on each card.
+Search by name, role, department, skill or business application. Cards
+highlight matching text. Filter by category or choose a suggested skill to
+[find everyone who knows it](specs/001-skillscape-app/quickstart.md#find-who-knows-a-skill).
+Experts appear first. Check the counts for each proficiency level and
+select a level to narrow the results.
+
 Open a card to see the member's [full profile](specs/001-skillscape-app/quickstart.md#view-a-member-profile).
 Skills are grouped under **Technical** and **Domain Knowledge**. Each skill
 shows a proficiency level and any associated business application.
+Select a skill on a card or profile to start a fresh search for its holders.
 **Back to directory** restores your filters and page.
 
 Choose **Add Team Member** to register or **Edit Profile** on a member's
@@ -33,8 +37,10 @@ dotnet run --project src/Skillscape.Web --no-build
 Open [https://localhost:7206](https://localhost:7206) to see the directory.
 The host creates or migrates `src/Skillscape.Web/skillscape.db` at startup.
 In Development, an empty database starts with ten synthetic profiles.
-Set `SeedDevelopmentData=false` for an empty first run. To try the filters
-and member cards with a separate example, follow the
+[Try the directory filters and skill shortcuts](specs/001-skillscape-app/quickstart.md#try-directory-discovery)
+with these profiles in a temporary database.
+Set `SeedDevelopmentData=false` for an empty first run. For a separate
+example with duplicate names and an archived member, follow the
 [sample directory walkthrough](specs/001-skillscape-app/quickstart.md#try-the-sample-directory)
 and [editing walkthrough](specs/001-skillscape-app/quickstart.md#register-and-edit-a-profile).
 See the [quickstart](specs/001-skillscape-app/quickstart.md) for HTTPS setup,

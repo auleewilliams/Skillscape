@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Skillscape.Core.Entities;
 using Skillscape.Core.Enums;
+using Skillscape.Core.Models;
 
 namespace Skillscape.Data.Context;
 
@@ -20,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasDbFunction(() => DirectoryQuery.ContainsText(null, null));
         ConfigureMembers(modelBuilder.Entity<TeamMember>());
         ConfigureSkills(modelBuilder.Entity<Skill>());
         ConfigureAssignments(modelBuilder.Entity<TeamMemberSkill>());

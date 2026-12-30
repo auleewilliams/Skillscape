@@ -34,9 +34,11 @@ public sealed record DirectoryMember(
 /// <param name="ActiveCount">Number of active members before applying filters.</param>
 /// <param name="MatchCount">Number of matches across all pages.</param>
 /// <param name="Page">One-based page, clamped to the available results.</param>
+/// <param name="LevelCounts">Counts for an exact skill before level filtering and paging, or null when browsing.</param>
 public sealed record DirectoryResult(
     IReadOnlyList<DirectoryMember> Members,
     IReadOnlyList<string> SkillNames,
     int ActiveCount,
     int MatchCount,
-    int Page);
+    int Page,
+    IReadOnlyDictionary<Proficiency, int>? LevelCounts = null);

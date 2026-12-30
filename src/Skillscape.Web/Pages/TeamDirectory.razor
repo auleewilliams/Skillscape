@@ -10,7 +10,7 @@
 <div class="directory-heading">
     <div>
         <h1>Team directory</h1>
-        <p>Search by name or choose a suggested skill to rank teammates by proficiency.</p>
+        <p id="directory-search-hint">Find people by name, role, department, skill or application.</p>
     </div>
     <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
@@ -28,8 +28,9 @@
                      MaxItems="@SkillService.SuggestionLimit"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                      AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
-                     aria-label="Search by name or skill" Placeholder="Search by name or skill" />
-    <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
+                     aria-label="Search directory" aria-describedby="directory-search-hint"
+                     Disabled="@(!RendererInfo.IsInteractive)" Placeholder="@(RendererInfo.IsInteractive ? "Search directory" : "Connecting…")" />
+    <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="SkillChangedAsync"
                Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
                aria-label="Filter by skill" Placeholder="@allSkillsLabel">
         <MudSelectItem T="string" Value="@((string?)null)">@allSkillsLabel</MudSelectItem>
@@ -42,7 +43,12 @@
     @if (HasFilters)
     {
         <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
-                   OnClick="ClearFiltersAsync">Clear filters</MudButton>
+                   OnClick="@(() => ResetFiltersAsync())">Clear filters</MudButton>
+    }
+    @if (State.Skill is { } selectedSkill)
+    {
+        <ProficiencyFilter Skill="@selectedSkill" Counts="@(_loading || _failed ? null : _result?.LevelCounts)"
+                           @bind-Value="State.Level" @bind-Value:after="FiltersChangedAsync" />
     }
 </MudPaper>
 
@@ -56,7 +62,7 @@
 else if (_failed)
 {
     <MudAlert Severity="Severity.Error" role="alert">
-        We couldn’t load the team directory. Please try again.
+        <span tabindex="-1" @ref="_resultsHeading">We couldn’t load the team directory. Please try again.</span>
         <MudButton OnClick="@(() => LoadAsync())" Color="Color.Inherit">Retry</MudButton>
     </MudAlert>
 }
@@ -68,14 +74,16 @@ else if (_result is { } result)
             @if (result.ActiveCount == 0 && !HasFilters)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.Groups" aria-hidden="true" />
-                <h2>Add the first team member</h2>
+                <h2 tabindex="-1" @ref="_resultsHeading">Add the first team member</h2>
                 <p>Team members and their skills will appear here.</p>
             }
             else
             {
                 <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
-                <h2>No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
-                <p>Try another name or skill, or clear your filters.</p>
+                <h2 tabindex="-1" @ref="_resultsHeading">No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
+                <p>@(State.Level is { } level && result.LevelCounts?.Values.Sum() > 0
+                    ? $"Switch from {level} to All levels to see the other matches."
+                    : "Try a different search or clear your filters.")</p>
             }
         </MudPaper>
     }
@@ -88,7 +96,11 @@ else if (_result is { } result)
                 @if (State.Skill is { } skill)
                 {
                     <text> with @skill</text>
-                    @if (result.MatchCount > 1)
+                    @if (State.Level is { } level)
+                    {
+                        <text> · @level</text>
+                    }
+                    else if (result.MatchCount > 1)
                     {
                         <text> · Expert first</text>
                     }
@@ -103,7 +115,8 @@ else if (_result is { } result)
             @foreach (var member in result.Members)
             {
                 <MudItem @key="member.Id" xs="12" sm="6" md="4">
-                    <MemberCard Member="member" SelectedSkill="@State.Skill" />
+                    <MemberCard Member="member" SelectedSkill="@State.Skill" Search="@_appliedSearch"
+                                FindHolders="ResetFiltersAsync" />
                 </MudItem>
             }
         </MudGrid>
@@ -124,6 +137,7 @@ else if (_result is { } result)
     private ElementReference _resultsHeading;
     private bool _focusResults;
     private DirectoryResult? _result;
+    private string? _appliedSearch;
     private bool _loading;
     private bool _failed;
     private bool _disposed;
@@ -144,10 +158,7 @@ else if (_result is { } result)
         if (_focusResults && !_loading)
         {
             _focusResults = false;
-            if (!_failed && _result?.MatchCount > 0)
-            {
-                await _resultsHeading.FocusAsync();
-            }
+            await _resultsHeading.FocusAsync();
         }
     }
 
@@ -202,17 +213,25 @@ else if (_result is { } result)
         State.Skill = skill;
         State.Search = null;
         await _searchField.ClearAsync();
-        await FiltersChangedAsync();
+        await SkillChangedAsync();
     }
 
-    private async Task ClearFiltersAsync()
+    private Task SkillChangedAsync()
     {
-        State.Search = null;
-        State.Skill = null;
-        State.Category = null;
+        State.Level = null;
+        return FiltersChangedAsync();
+    }
+
+    private async Task ResetFiltersAsync(string? skill = null)
+    {
+        State.Reset(skill);
         await _searchField.ClearAsync();
-        await FiltersChangedAsync();
-        await _searchField.FocusAsync();
+        _focusResults = skill is not null;
+        await LoadAsync();
+        if (skill is null)
+        {
+            await _searchField.FocusAsync();
+        }
     }
 
     private Task FiltersChangedAsync() => ApplyFiltersAsync(debounce: false);
@@ -253,12 +272,14 @@ else if (_result is { } result)
             }
 
             var result = State.Skill is { } skill
-                ? await Skills.FindMembersBySkillAsync(skill, State.Search, State.Category, State.Page, PageSize, request.Token)
+                ? await Skills.FindMembersBySkillAsync(skill, State.Search, State.Category, State.Page, PageSize,
+                    level: State.Level, cancellationToken: request.Token)
                 : await Members.BrowseAsync(State.Search, State.Category, page: State.Page, pageSize: PageSize,
                     cancellationToken: request.Token);
             if (!request.IsCancellationRequested)
             {
                 _result = result;
+                _appliedSearch = State.Search?.Trim();
                 State.Page = result.Page;
             }
         }
