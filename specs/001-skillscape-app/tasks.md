@@ -234,7 +234,7 @@ Follow the [discovery plan](plan.md#directory-discovery-t065t067) and
 corresponding tests before each change.
 
 - [x] T065 [US1] Extend `DirectoryQuery` and SQLite reads to match roles, departments and business applications. Highlight the matching card text in `MemberCard` and `SkillChip`. Cover ranking, filters and archive visibility in Core, SQLite and bUnit.
-- [ ] T066 [US3, US4] Start a fresh exact skill search from a `SkillChip` on `TeamDirectory` or `MemberProfile`. Test keyboard-accessible controls, navigation and filter replacement.
+- [x] T066 [US3, US4] Start a fresh exact skill search from a `SkillChip` on `TeamDirectory` or `MemberProfile`. Test keyboard-accessible controls, navigation and filter replacement.
 - [ ] T067 [US4] Count exact skill holders by proficiency before paging in `DirectoryQuery` and add a level filter to `TeamDirectory`. Test combined filters, paging, refresh and clearing in Core, SQLite and bUnit.
 
 ---

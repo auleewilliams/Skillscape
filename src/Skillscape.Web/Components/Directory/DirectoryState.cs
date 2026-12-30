@@ -16,4 +16,13 @@ public sealed class DirectoryState
 
     /// <summary>One-based page, clamped to the available results on each read.</summary>
     public int Page { get; set; } = 1;
+
+    /// <summary>Start over with the whole directory or everyone holding one skill.</summary>
+    public void Reset(string? skill = null)
+    {
+        Search = null;
+        Skill = skill;
+        Category = null;
+        Page = 1;
+    }
 }

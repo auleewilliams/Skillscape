@@ -8,7 +8,7 @@
             @foreach (var link in Assignments)
             {
                 <MudItem @key="link.SkillId" role="listitem">
-                    <SkillChip Skill="@ToChip(link)" />
+                    <SkillChip Skill="@ToChip(link)" FindHolders="FindHolders" />
                 </MudItem>
             }
         </MudGrid>
@@ -19,6 +19,10 @@
     /// <summary>All assignments for one non-empty category, in display order.</summary>
     [Parameter, EditorRequired]
     public required IGrouping<SkillCategory, TeamMemberSkill> Assignments { get; set; }
+
+    /// <summary>Opens a directory search for a skill from this category.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<string> FindHolders { get; set; }
 
     private bool IsTechnical => Assignments.Key == SkillCategory.Technical;
     private string HeadingId => $"skills-{Assignments.Key}";

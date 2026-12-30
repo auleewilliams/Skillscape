@@ -42,7 +42,7 @@
     @if (HasFilters)
     {
         <MudButton Class="clear-filters" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Clear"
-                   OnClick="ClearFiltersAsync">Clear filters</MudButton>
+                   OnClick="@(() => ResetFiltersAsync())">Clear filters</MudButton>
     }
 </MudPaper>
 
@@ -56,7 +56,7 @@
 else if (_failed)
 {
     <MudAlert Severity="Severity.Error" role="alert">
-        We couldn’t load the team directory. Please try again.
+        <span tabindex="-1" @ref="_resultsHeading">We couldn’t load the team directory. Please try again.</span>
         <MudButton OnClick="@(() => LoadAsync())" Color="Color.Inherit">Retry</MudButton>
     </MudAlert>
 }
@@ -68,13 +68,13 @@ else if (_result is { } result)
             @if (result.ActiveCount == 0 && !HasFilters)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.Groups" aria-hidden="true" />
-                <h2>Add the first team member</h2>
+                <h2 tabindex="-1" @ref="_resultsHeading">Add the first team member</h2>
                 <p>Team members and their skills will appear here.</p>
             }
             else
             {
                 <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
-                <h2>No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
+                <h2 tabindex="-1" @ref="_resultsHeading">No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
                 <p>Try a different search or clear your filters.</p>
             }
         </MudPaper>
@@ -103,7 +103,8 @@ else if (_result is { } result)
             @foreach (var member in result.Members)
             {
                 <MudItem @key="member.Id" xs="12" sm="6" md="4">
-                    <MemberCard Member="member" SelectedSkill="@State.Skill" Search="@_appliedSearch" />
+                    <MemberCard Member="member" SelectedSkill="@State.Skill" Search="@_appliedSearch"
+                                FindHolders="ResetFiltersAsync" />
                 </MudItem>
             }
         </MudGrid>
@@ -146,10 +147,7 @@ else if (_result is { } result)
         if (_focusResults && !_loading)
         {
             _focusResults = false;
-            if (!_failed && _result?.MatchCount > 0)
-            {
-                await _resultsHeading.FocusAsync();
-            }
+            await _resultsHeading.FocusAsync();
         }
     }
 
@@ -207,14 +205,16 @@ else if (_result is { } result)
         await FiltersChangedAsync();
     }
 
-    private async Task ClearFiltersAsync()
+    private async Task ResetFiltersAsync(string? skill = null)
     {
-        State.Search = null;
-        State.Skill = null;
-        State.Category = null;
+        State.Reset(skill);
         await _searchField.ClearAsync();
-        await FiltersChangedAsync();
-        await _searchField.FocusAsync();
+        _focusResults = skill is not null;
+        await LoadAsync();
+        if (skill is null)
+        {
+            await _searchField.FocusAsync();
+        }
     }
 
     private Task FiltersChangedAsync() => ApplyFiltersAsync(debounce: false);

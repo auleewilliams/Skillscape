@@ -45,7 +45,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     Task IAsyncLifetime.InitializeAsync() => Task.CompletedTask;
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
-    /// <summary>Duplicate names have individual links. Skills are grouped, labelled and read-only.</summary>
+    /// <summary>Duplicate names have individual links, separate from the grouped skill actions.</summary>
     [Fact]
     public void Cards_show_identity_grouped_skills_and_proficiency()
     {
@@ -108,6 +108,95 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Equal("Member", page.Find(SearchInput).GetAttribute("value"));
         Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
         Assert.Equal(SkillCategory.Technical, page.FindComponent<CategoryFilter>().Instance.Value);
+    }
+
+    /// <summary>Jump from a filtered card to all active holders, including people outside the previous search.</summary>
+    [Fact]
+    public async Task Card_skill_starts_a_fresh_ranked_search_and_focuses_the_first_page()
+    {
+        var state = Services.GetRequiredService<DirectoryState>();
+        state.Search = "Member";
+        state.Category = SkillCategory.Technical;
+        state.Skill = "C#";
+        state.Page = 2;
+        var members = Enumerable.Range(1, 13).Select(n => Member($"Member {n:D2}",
+            Sql with { DisplayName = "C#" }, Sql with { Proficiency = Proficiency.Beginner })).ToArray();
+        var page = Show(members);
+        Assert.Equal("Member 13", Assert.Single(page.FindAll(".member-card h2")).TextContent);
+        Assert.Empty(page.FindAll(".member-identity button"));
+
+        var read = new TaskCompletionSource<TeamMember[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(async (DirectoryQuery query, CancellationToken _) => Execute(query, await read.Task));
+        var click = page.Find("button.skill-chip[title='Find everyone with SQL']").ClickAsync(new());
+        page.WaitForAssertion(() => Assert.Contains("Loading", page.Find("[role=status]").TextContent));
+        read.SetResult([.. members, Member("Zoe", Sql, Payroll), Member("Other", Sql with { DisplayName = "SQLite" }),
+            Archived("Former", Sql)]);
+        await click;
+
+        Assert.Equal("Zoe", page.Find(".member-card h2").TextContent);
+        Assert.Contains("14 members with SQL", page.Find(".directory-count").TextContent);
+        Assert.Contains("Page 1 of 2", page.Find(".directory-count").TextContent);
+        Assert.Equal("Expert", page.Find(".skill-match .skill-level").TextContent.Trim());
+        Assert.Equal("", page.Find(SearchInput).GetAttribute("value") ?? "");
+        Assert.Null(page.FindComponent<CategoryFilter>().Instance.Value);
+        Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
+        Assert.NotNull(page.Find("button.skill-chip[title='Find everyone with Payroll']"));
+        JSInterop.VerifyFocusAsyncInvoke().Arguments[0].ShouldBeElementReferenceTo(page.Find(".directory-count"));
+    }
+
+    /// <summary>If the selected skill disappears or the read fails, focus follows the card that was removed.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Card_skill_focuses_the_empty_or_error_message_when_results_are_unavailable(bool fails)
+    {
+        var holder = Member("Casey", Sql);
+        var page = Show(holder);
+        holder.Archive();
+        if (fails)
+        {
+            _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException());
+        }
+
+        await page.Find("button.skill-chip").ClickAsync(new());
+
+        Assert.Empty(page.FindComponents<MemberCard>());
+        var notice = page.Find(fails ? "[role=alert] [tabindex='-1']" : ".directory-empty h2");
+        Assert.Contains(fails ? "try again" : "SQL", notice.TextContent);
+        JSInterop.VerifyFocusAsyncInvoke().Arguments[0].ShouldBeElementReferenceTo(notice);
+    }
+
+    /// <summary>A skill found only on the full profile starts a new search instead of restoring old filters.</summary>
+    [Fact]
+    public async Task Profile_skill_opens_the_directory_for_everyone_with_that_skill()
+    {
+        var member = Member("Casey", Sql, Payroll);
+        var expert = Member("Zoe", Payroll with { Proficiency = Proficiency.Expert });
+        var state = Services.GetRequiredService<DirectoryState>();
+        state.Search = "Casey";
+        state.Category = SkillCategory.Technical;
+        state.Skill = "SQL";
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/member/{member.Id}");
+        Mock.Get(Services.GetRequiredService<IMemberProfileStore>())
+            .Setup(p => p.FindAsync(member.Id, It.IsAny<CancellationToken>())).ReturnsAsync(member);
+        _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DirectoryQuery query, CancellationToken _) => Execute(query,
+                member, expert, Archived("Former", Payroll), Member("Payroll", Sql)));
+        var page = Render<Routes>();
+
+        var shortcut = page.WaitForElement("button.skill-chip[title='Find everyone with Payroll']");
+        await shortcut.ClickAsync(new());
+
+        page.WaitForAssertion(() => Assert.Equal(["Zoe", "Casey"],
+            page.FindAll(".member-card h2").Select(heading => heading.TextContent)));
+        Assert.Equal(navigation.BaseUri, navigation.Uri);
+        Assert.Contains("2 members with Payroll", page.Find(".directory-count").TextContent);
+        Assert.Equal("Payroll", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
+        Assert.Equal("", page.Find(SearchInput).GetAttribute("value") ?? "");
+        Assert.Null(page.FindComponent<CategoryFilter>().Instance.Value);
     }
 
     /// <summary>A large card remains scannable and expands in place, with searched skills visible up front.</summary>

@@ -132,7 +132,10 @@ Use the [sample directory](#try-the-sample-directory) to check
 4. Choose **Clear filters**, type `pay` and select **Payroll**.
    The payroll manager appears first. Open the analyst's card to see
    both Payroll and SQL. **Back to directory** restores the Payroll search.
-5. Clear the filters and type `Unknown skill`. Check for **No members
+5. Select **SQL** on the analyst's card. All three SQL holders should appear.
+   Open the analyst's profile and select **Payroll** with Tab and Enter.
+   The directory should show both Payroll holders, with the manager first.
+6. Clear the filters and type `Unknown skill`. Check for **No members
    match your search**, then clear the filters again.
 
 ## View a member profile

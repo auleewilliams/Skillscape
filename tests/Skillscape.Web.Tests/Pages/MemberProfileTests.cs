@@ -46,7 +46,9 @@ public sealed class MemberProfileTests : ProfileFormTestContext
         var domain = Assert.Single(groups[1].FindComponents<SkillChip>());
         Assert.Contains("Payroll (Example ERP)", domain.Find(".skill-label").TextContent);
         Assert.Equal("Intermediate", domain.Find(".skill-level").TextContent.Trim());
-        Assert.Empty(page.FindAll("input, button, .skill-chip a, .skill-chip[role=button]"));
+        Assert.Empty(page.FindAll("input, button:not(.skill-chip), .skill-chip a"));
+        Assert.Equal(5, page.FindAll("button.skill-chip").Count);
+        Assert.Contains("Find everyone with this skill", domain.Find("button").TextContent);
         Reader.VerifyNoOtherCalls();
         AssertNoSave();
     }

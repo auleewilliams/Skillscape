@@ -221,12 +221,15 @@ main .mud-button {
     font-weight: 650;
 }
 
+.directory-count, .directory-empty h2, .directory-filters + .mud-alert [tabindex="-1"] {
+    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
+}
+
 .directory-count {
     display: flex;
     justify-content: space-between;
     gap: 0.5rem 1rem;
     flex-wrap: wrap;
-    scroll-margin-top: calc(var(--mud-appbar-height) + 1rem);
     margin-bottom: 0.875rem;
     font-size: 0.9375rem;
     font-weight: 600;
@@ -272,9 +275,12 @@ main .mud-button {
     box-shadow: 0 0 0 1px var(--accent), 0 3px 12px #173f4f12;
 }
 
-.member-card .show-skills {
+.member-card .show-skills, .member-card button.skill-chip {
     position: relative;
     z-index: 1;
+}
+
+.member-card .show-skills {
     font-size: 0.875rem;
     margin: 0.25rem 0 -0.5rem -0.5rem;
     min-height: 2.25rem;
@@ -333,8 +339,8 @@ main .mud-button {
 }
 
 .skill-list {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.4rem;
 }
 
@@ -361,6 +367,36 @@ main .mud-button {
 .skill-chip .mud-chip-content {
     flex-wrap: wrap;
     gap: 0.2rem 0.5rem;
+}
+
+button.skill-chip {
+    max-width: 100%;
+    text-align: start;
+}
+
+button.skill-chip .find-skill {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+}
+
+.member-card .skill-chip .mud-chip-content {
+    width: 100%;
+}
+
+.member-card .skill-label {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.member-card .skill-application {
+    display: inline-block;
+    max-width: 100%;
+}
+
+button.skill-chip:is(:hover, :focus-visible) .skill-label {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
 }
 
 .skill-application, .skill-level {
