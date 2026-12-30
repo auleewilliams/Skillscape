@@ -47,6 +47,7 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
         Services.AddScoped<TeamMemberService>();
         Services.AddScoped<SkillService>();
         JSInterop.Mode = JSRuntimeMode.Loose;
+        SetRendererInfo(new RendererInfo("Server", true));
         Popovers = Render<MudPopoverProvider>();
         Notifications = Render<MudSnackbarProvider>();
     }

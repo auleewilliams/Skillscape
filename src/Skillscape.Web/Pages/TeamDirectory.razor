@@ -28,7 +28,8 @@
                      MaxItems="@SkillService.SuggestionLimit"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                      AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
-                     aria-label="Search directory" Placeholder="Search directory" aria-describedby="directory-search-hint" />
+                     aria-label="Search directory" aria-describedby="directory-search-hint"
+                     Disabled="@(!RendererInfo.IsInteractive)" Placeholder="@(RendererInfo.IsInteractive ? "Search directory" : "Connecting…")" />
     <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="SkillChangedAsync"
                Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
                aria-label="Filter by skill" Placeholder="@allSkillsLabel">

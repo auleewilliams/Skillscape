@@ -63,6 +63,7 @@ using their role, department and unique profile link.
 - Distinct skill names held by active members for the skill selector
 
 **Key Interactions:**
+- Show **Connecting…** in the disabled search field during prerendering. Accept text once the Blazor circuit is interactive so an early query cannot disappear when the page connects.
 - Search names, roles, departments, skills and business applications using a literal case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace. Highlight matches on each card. Rank skill and application matches by the best matching proficiency ahead of people matching only by their details.
 - Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial matches.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.

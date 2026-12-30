@@ -38,6 +38,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(Mock.Of<ISkillCatalog>(MockBehavior.Strict));
         Services.AddSingleton(Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
         JSInterop.Mode = JSRuntimeMode.Loose;
+        SetRendererInfo(new RendererInfo("Server", true));
         _popovers = Render<MudPopoverProvider>();
     }
 
@@ -262,6 +263,8 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var page = Show(Member("River", Sql));
         var input = page.FindComponent<MudAutocomplete<string>>().Find("input");
         Assert.Equal("Search directory", input.GetAttribute("aria-label"));
+        Assert.Equal("Search directory", input.GetAttribute("placeholder"));
+        Assert.False(input.HasAttribute("disabled"));
         var hint = page.Find($"#{input.GetAttribute("aria-describedby")}");
         Assert.Contains("name, role, department, skill or application", hint.TextContent);
     }

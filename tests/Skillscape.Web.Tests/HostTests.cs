@@ -204,6 +204,10 @@ public sealed class HostTests : IDisposable
         Assert.Contains("Skillscape", Assert.Single(appRoot.QuerySelectorAll("header")).TextContent);
         Assert.Equal("Team directory", Assert.Single(appRoot.QuerySelectorAll("main h1")).TextContent);
         Assert.Contains("Add the first team member", appRoot.TextContent);
+        // Text entered in the prerendered field would be lost when the interactive circuit takes over.
+        var search = Assert.Single(appRoot.QuerySelectorAll("input[aria-label='Search directory']"));
+        Assert.True(search.HasAttribute("disabled"));
+        Assert.Equal("Connecting…", search.GetAttribute("placeholder"));
         Assert.NotNull(appRoot.QuerySelector("main a[href='/member/new']"));
         Assert.Contains("_framework/blazor.web", html, StringComparison.Ordinal);
     }
