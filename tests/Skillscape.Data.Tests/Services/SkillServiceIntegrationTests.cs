@@ -46,6 +46,31 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    /// <summary>SQLite must find literal Unicode application text with or without an exact skill filter.</summary>
+    [Fact]
+    public async Task Directory_text_search_matches_profile_details_and_applications_before_paging()
+    {
+        var billing = new SkillInput("Billing", SkillCategory.DomainKnowledge, Proficiency.Beginner, "Équipe_100%");
+        var analyst = await _members.AddMemberAsync("Alex", "Analyst", "Business", [Sql, billing]);
+        var lead = await _members.AddMemberAsync("Zoe", "Team lead", "Business",
+            [Sql, billing with { Proficiency = Proficiency.Expert }]);
+        var former = await _members.AddMemberAsync("Former", "Analyst", "Business", [Sql, billing]);
+        await _members.ArchiveMemberAsync(former.Id);
+        await _members.AddMemberAsync("Other", skills: [Sql]);
+
+        var first = await _members.BrowseAsync("  éQUiPE_100% ", pageSize: 1);
+        Assert.Equal(2, first.MatchCount);
+        Assert.Equal(lead.Id, Assert.Single(first.Members).Id);
+        Assert.Equal("Billing", first.Members[0].Skills[0].DisplayName);
+        Assert.Equal(analyst.Id, Assert.Single((await _members.BrowseAsync("ALySt")).Members).Id);
+        Assert.Equal(2, (await _skills.FindMembersBySkillAsync("SQL", "BUSIN")).MatchCount);
+        Assert.Equal(2, (await _skills.FindMembersBySkillAsync("SQL", "équipe")).MatchCount);
+        Assert.Empty((await _skills.FindMembersBySkillAsync("SQL", "équipe", SkillCategory.Technical)).Members);
+        Assert.Empty((await _members.BrowseAsync("équipeX100")).Members);
+        Assert.Empty((await _members.BrowseAsync("équipe", SkillCategory.Technical)).Members);
+        Assert.Empty(await _members.SearchByNameAsync("Business"));
+    }
+
     /// <summary>SQLite ranks the exact active assignments before paging, ignoring similar skills and names.</summary>
     [Fact]
     public async Task FindMembersBySkillAsync_orders_in_SQLite_and_preserves_the_selected_level_across_pages()

@@ -240,6 +240,12 @@ main .mud-button {
     height: 100%;
 }
 
+.member-card mark {
+    color: var(--ink);
+    background: #ffe59a;
+    border-radius: 0.15rem;
+}
+
 .member-content {
     position: relative;
     height: 100%;

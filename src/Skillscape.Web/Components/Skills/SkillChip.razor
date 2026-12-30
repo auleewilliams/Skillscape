@@ -1,9 +1,9 @@
 <MudChip T="string" Class="@ChipClass" Size="Size.Small" Ripple="false">
     <span class="skill-label">
-        @Skill.DisplayName
+        <MudHighlighter Text="@Skill.DisplayName" HighlightedText="@Search" />
         @if (Skill.BusinessApplication is { } application)
         {
-            <span class="skill-application">@($" ({application})")</span>
+            <span class="skill-application"> (<MudHighlighter Text="@application" HighlightedText="@Search" />)</span>
         }
     </span>
     <span class="skill-level">@($" {Skill.Proficiency}")</span>
@@ -17,6 +17,10 @@
     /// <summary>Emphasizes the proficiency used to rank an exact search result.</summary>
     [Parameter]
     public bool IsMatch { get; set; }
+
+    /// <summary>Partial directory search to highlight in the skill and application names.</summary>
+    [Parameter]
+    public string? Search { get; set; }
 
     private string ChipClass => MudBlazor.Utilities.CssBuilder.Default("skill-chip")
         .AddClass(Skill.Category == SkillCategory.Technical ? "skill-technical" : "skill-domain")

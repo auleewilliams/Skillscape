@@ -30,10 +30,12 @@ internal static class DirectorySamples
     {
         var active = members.Where(member => !member.IsArchived).ToArray();
         var assignments = active.SelectMany(member => member.Skills).ToArray();
+        var matches = assignments.Select(link => link.Skill).Where(query.MatchesSearch.Compile())
+            .Select(skill => skill.Id).ToArray().AsQueryable();
         var candidates = query.SelectedSkill is null
-            ? members.Select(query.Candidate.Compile()).ToArray()
+            ? members.Select(query.Candidate(matches).Compile()).ToArray()
             : members.SelectMany(member => member.Skills).Where(query.MatchesSkill.Compile())
-                .Select(query.SkillCandidate.Compile()).ToArray();
+                .Select(query.SkillCandidate(matches).Compile()).ToArray();
         var names = assignments.Select(link => link.Skill.DisplayName).Distinct().Order().ToArray();
         var page = query.SelectPage(candidates, names, active.Length);
         var skills = assignments.Where(link => query.Category is null || link.Skill.Category == query.Category)

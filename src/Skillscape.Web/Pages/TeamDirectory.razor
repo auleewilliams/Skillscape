@@ -10,7 +10,7 @@
 <div class="directory-heading">
     <div>
         <h1>Team directory</h1>
-        <p>Search by name or choose a suggested skill to rank teammates by proficiency.</p>
+        <p>Choose a skill to find everyone who knows it, ranked by proficiency.</p>
     </div>
     <MudButton Href="/member/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                StartIcon="@Icons.Material.Outlined.PersonAdd">Add Team Member</MudButton>
@@ -28,7 +28,7 @@
                      MaxItems="@SkillService.SuggestionLimit"
                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
                      AdornmentIcon="@Icons.Material.Outlined.Search" AdornmentAriaLabel="Toggle skill suggestions"
-                     aria-label="Search by name or skill" Placeholder="Search by name or skill" />
+                     aria-label="@SearchLabel" Placeholder="@SearchLabel" />
     <MudSelect T="string" @bind-Value="State.Skill" @bind-Value:after="FiltersChangedAsync"
                Variant="Variant.Outlined" Margin="Margin.Dense" Clearable SelectionOnEnter
                aria-label="Filter by skill" Placeholder="@allSkillsLabel">
@@ -75,7 +75,7 @@ else if (_result is { } result)
             {
                 <MudIcon Icon="@Icons.Material.Outlined.SearchOff" aria-hidden="true" />
                 <h2>No members match your search@(State.Skill is { } skill ? $" for {skill}" : null)</h2>
-                <p>Try another name or skill, or clear your filters.</p>
+                <p>Try a different search or clear your filters.</p>
             }
         </MudPaper>
     }
@@ -103,7 +103,7 @@ else if (_result is { } result)
             @foreach (var member in result.Members)
             {
                 <MudItem @key="member.Id" xs="12" sm="6" md="4">
-                    <MemberCard Member="member" SelectedSkill="@State.Skill" />
+                    <MemberCard Member="member" SelectedSkill="@State.Skill" Search="@_appliedSearch" />
                 </MudItem>
             }
         </MudGrid>
@@ -117,6 +117,7 @@ else if (_result is { } result)
 
 @code {
     private const string AllSkills = "All skills";
+    private const string SearchLabel = "Search by name, role, department, skill or application";
     private const int PageSize = 12;
     private const int SearchDelayMilliseconds = 300;
     private CancellationTokenSource? _pending;
@@ -124,6 +125,7 @@ else if (_result is { } result)
     private ElementReference _resultsHeading;
     private bool _focusResults;
     private DirectoryResult? _result;
+    private string? _appliedSearch;
     private bool _loading;
     private bool _failed;
     private bool _disposed;
@@ -259,6 +261,7 @@ else if (_result is { } result)
             if (!request.IsCancellationRequested)
             {
                 _result = result;
+                _appliedSearch = State.Search?.Trim();
                 State.Page = result.Page;
             }
         }

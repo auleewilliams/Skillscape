@@ -59,6 +59,7 @@ try
     Console.WriteLine("Operation     Matches  First call  Repeat p95  Repeat max  Slowest SQL  Max SQL sum");
     await MeasureAsync("Directory", memberCount, () => members.BrowseAsync(pageSize: pageSize));
     await MeasureAsync("Name", 10, () => members.BrowseAsync("member 04", pageSize: pageSize));
+    await MeasureAsync("Application", 100, () => members.BrowseAsync("erp 050", pageSize: pageSize));
     await MeasureAsync("Category", 345, () => members.BrowseAsync(category: SkillCategory.Technical, pageSize: pageSize));
     await MeasureAsync("Skill", 100, () => skills.FindMembersBySkillAsync("Skill 010", pageSize: pageSize));
 
@@ -102,8 +103,9 @@ finally
 static async Task PopulateAsync(AppDbContext db)
 {
     // Sliding windows give each skill 100 holders and each category 345 holders.
-    var catalog = Enumerable.Range(0, catalogSize).Select(i => new Skill($"Skill {i:D3}",
-        i < catalogSize / 2 ? SkillCategory.Technical : SkillCategory.DomainKnowledge)).ToArray();
+    var catalog = Enumerable.Range(0, catalogSize).Select(i => i < catalogSize / 2
+        ? new Skill($"Skill {i:D3}", SkillCategory.Technical)
+        : new Skill($"Skill {i:D3}", SkillCategory.DomainKnowledge, $"Example ERP {i:D3}")).ToArray();
     var levels = Enum.GetValues<Proficiency>();
     for (var i = 0; i < memberCount; i++)
     {

@@ -22,6 +22,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 {
     private static readonly DirectorySkill Sql = new("sql", "SQL", SkillCategory.Technical, Proficiency.Expert);
     private static readonly DirectorySkill Payroll = new("payroll", "Payroll", SkillCategory.DomainKnowledge, Proficiency.Intermediate, "Example ERP");
+    private const string SearchInput = "input[aria-label='Search by name, role, department, skill or application']";
     private readonly Mock<ITeamDirectoryReader> _reader = new(MockBehavior.Strict);
     private readonly IRenderedComponent<MudPopoverProvider> _popovers;
 
@@ -86,13 +87,13 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var selected = members[^1];
         profiles.Setup(p => p.FindAsync(selected.Id, It.IsAny<CancellationToken>())).ReturnsAsync(selected);
         var page = Render<Routes>();
-        page.Find("input[aria-label='Search by name or skill']").Input("Member");
+        page.Find(SearchInput).Input("Member");
         page.WaitForAssertion(() => Assert.NotNull(page.Find(".clear-filters")), TimeSpan.FromSeconds(3));
         page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
         var pagination = page.FindComponent<MudPagination>();
         await page.InvokeAsync(() => pagination.Instance.SelectedChanged.InvokeAsync(2));
-        Assert.Contains("Member 13", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        Assert.Equal("Member 13", Assert.Single(page.FindAll(".member-card h2")).TextContent);
 
         var profile = page.Find("main .member-card a").GetAttribute("href");
         await page.InvokeAsync(() => navigation.NavigateTo(profile!));
@@ -102,9 +103,9 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
 
         var back = page.Find("main a[href='/']").GetAttribute("href");
         await page.InvokeAsync(() => navigation.NavigateTo(back!));
-        page.WaitForAssertion(() => Assert.Contains("Member 13", Assert.Single(page.FindComponents<MemberCard>()).Markup));
+        page.WaitForAssertion(() => Assert.Equal("Member 13", Assert.Single(page.FindAll(".member-card h2")).TextContent));
         Assert.Contains("SQL", Assert.Single(page.FindComponents<SkillChip>()).Markup);
-        Assert.Equal("Member", page.Find("input[aria-label='Search by name or skill']").GetAttribute("value"));
+        Assert.Equal("Member", page.Find(SearchInput).GetAttribute("value"));
         Assert.Equal("SQL", page.FindComponent<MudSelect<string>>().Find("input").GetAttribute("value"));
         Assert.Equal(SkillCategory.Technical, page.FindComponent<CategoryFilter>().Instance.Value);
     }
@@ -144,11 +145,11 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
             field.Find("input").Input(" RiV ");
         });
 
-        page.WaitForAssertion(() => Assert.Contains("River", Assert.Single(page.FindComponents<MemberCard>()).Markup), TimeSpan.FromSeconds(3));
+        page.WaitForAssertion(() => Assert.Equal("River", Assert.Single(page.FindAll(".member-card h2")).TextContent), TimeSpan.FromSeconds(3));
         _reader.Verify(reader => reader.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
 
         await page.InvokeAsync(() => field.Find("input").Input("paYr"));
-        page.WaitForAssertion(() => Assert.Contains("Taylor", Assert.Single(page.FindComponents<MemberCard>()).Markup), TimeSpan.FromSeconds(3));
+        page.WaitForAssertion(() => Assert.Equal("Taylor", Assert.Single(page.FindAll(".member-card h2")).TextContent), TimeSpan.FromSeconds(3));
 
         await page.InvokeAsync(() => field.Find("input").Input("nobody"));
         page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
@@ -157,6 +158,41 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => page.Find(".clear-filters").Click());
         Assert.Equal(2, page.FindComponents<MemberCard>().Count);
         Assert.Equal("", field.Find("input").GetAttribute("value") ?? "");
+    }
+
+    /// <summary>Make the reason for each match visible, including literal punctuation in user-entered text.</summary>
+    [Theory]
+    [InlineData("  rIv  ", "h2", "Riv")]
+    [InlineData("alyST", ".member-details", "alyst")]
+    [InlineData("Fina", ".member-details", "Fina")]
+    [InlineData("C++", ".skill-label", "C++")]
+    [InlineData("eRp", ".skill-application", "ERP")]
+    public void Directory_search_highlights_the_matching_field_and_clears_it(string search, string field, string match)
+    {
+        var page = Show(Member("River", "Analyst", "Finance", Sql with { DisplayName = "C++" }, Payroll),
+            Member("Other"), Archived("Hidden", Payroll));
+        var input = page.FindComponent<MudAutocomplete<string>>().Find("input");
+        input.Input(search);
+
+        page.WaitForAssertion(() => Assert.Single(page.FindComponents<MemberCard>()), TimeSpan.FromSeconds(3));
+        Assert.Equal(match, page.Find($".member-card {field} mark").TextContent);
+        Assert.Equal(search, page.Find(SearchInput).GetAttribute("value"));
+        page.Find(".clear-filters").Click();
+        Assert.Empty(page.FindAll("mark"));
+        Assert.Equal(2, page.FindComponents<MemberCard>().Count);
+    }
+
+    /// <summary>Only highlight text. Never interpret a member's details or application as markup.</summary>
+    [Fact]
+    public void Directory_search_keeps_matching_content_as_plain_text()
+    {
+        var page = Show(Member("River", "<b>Analyst</b>", null, Payroll with { BusinessApplication = "<b>CRM</b>" }));
+        page.FindComponent<MudAutocomplete<string>>().Find("input").Input("<b>");
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".member-card mark").Count), TimeSpan.FromSeconds(3));
+        Assert.Empty(page.FindAll(".member-card b"));
+        Assert.Contains("<b>Analyst</b>", page.Find(".member-details").TextContent);
+        Assert.Contains("<b>CRM</b>", page.Find(".skill-application").TextContent);
     }
 
     /// <summary>Choosing a suggestion switches from partial matches to holders of that exact skill.</summary>
@@ -169,7 +205,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var intermediate = Member("Casey", Sql with { Proficiency = Proficiency.Intermediate });
         var page = Show(beginner, expert, intermediate, Member("SQL trainer"), Member("Robin", sqlite),
             Archived("Former", Sql, Sql with { DisplayName = "SQL Server" }));
-        var input = page.Find("input[aria-label='Search by name or skill']");
+        var input = page.Find(SearchInput);
 
         input.Input(" sqL ");
         page.WaitForAssertion(() => Assert.Contains("SQL trainer", page.FindAll(".member-card h2")[^1].TextContent),
@@ -190,7 +226,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.NotNull(page.Find($"a[href='/member/{expert.Id}']"));
 
         input.Input("cas");
-        page.WaitForAssertion(() => Assert.Contains("Casey", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+        page.WaitForAssertion(() => Assert.Equal("Casey", Assert.Single(page.FindAll(".member-card h2")).TextContent),
             TimeSpan.FromSeconds(3));
         await page.InvokeAsync(() => page.Find(".clear-filters").ClickAsync(new()));
         Assert.Equal(5, page.FindComponents<MemberCard>().Count);
@@ -204,7 +240,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     {
         var member = Member("River", Payroll);
         var page = Show(member, Member("Taylor", Sql));
-        page.Find("input[aria-label='Search by name or skill']").Input("pay");
+        page.Find(SearchInput).Input("pay");
         _popovers.WaitForAssertion(() => Assert.Contains("Payroll", _popovers.Markup), TimeSpan.FromSeconds(3));
         _popovers.Find("[role=option]").Click();
         page.WaitForAssertion(() => Assert.Contains("Payroll", page.Find(".directory-count").TextContent));
@@ -218,7 +254,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.Empty(page.FindComponents<MemberCard>());
         Assert.DoesNotContain("Add the first team member", page.Markup);
         page.Find(".clear-filters").Click();
-        Assert.Contains("Taylor", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        Assert.Equal("Taylor", Assert.Single(page.FindAll(".member-card h2")).TextContent);
     }
 
     /// <summary>The search field's own clear button removes only the free text, keeping the exact skill.</summary>
@@ -229,7 +265,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         await page.InvokeAsync(() => page.FindComponent<MudSelect<string>>().Instance.ValueChanged.InvokeAsync("SQL"));
         var search = page.FindComponent<MudAutocomplete<string>>();
         search.Find("input").Input("riv");
-        page.WaitForAssertion(() => Assert.Contains("River", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+        page.WaitForAssertion(() => Assert.Equal("River", Assert.Single(page.FindAll(".member-card h2")).TextContent),
             TimeSpan.FromSeconds(3));
 
         search.Find("button[aria-label='Clear']").Click();
@@ -244,11 +280,11 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     public void Leaving_the_search_box_immediately_still_applies_the_typed_name()
     {
         var page = Show(Member("River", Sql), Member("Sam", Payroll));
-        var search = page.Find("input[aria-label='Search by name or skill']");
+        var search = page.Find(SearchInput);
         search.Input("sam");
         search.Blur();
 
-        page.WaitForAssertion(() => Assert.Contains("Sam", Assert.Single(page.FindComponents<MemberCard>()).Markup),
+        page.WaitForAssertion(() => Assert.Equal("Sam", Assert.Single(page.FindAll(".member-card h2")).TextContent),
             TimeSpan.FromSeconds(3));
         Assert.Equal("sam", search.GetAttribute("value"));
     }
@@ -259,7 +295,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     {
         var page = Show(Member("River", Sql), Member("Sam", Payroll));
         page.FindComponent<CategoryFilter>().FindAll("button").Single(c => c.TextContent == "Technical").Click();
-        var search = page.Find("input[aria-label='Search by name or skill']");
+        var search = page.Find(SearchInput);
         search.Input("Sam");
         page.Find(".clear-filters").Click();
 
@@ -321,7 +357,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.DoesNotContain("No members match", page.Markup);
         Assert.Empty(page.FindComponents<MemberCard>());
 
-        page.Find("input[aria-label='Search by name or skill']").Input("Unknown skill");
+        page.Find(SearchInput).Input("Unknown skill");
         page.WaitForAssertion(() => Assert.Contains("No members match your search", page.Markup), TimeSpan.FromSeconds(3));
         page.Find(".clear-filters").Click();
         Assert.Contains("Add the first team member", page.Markup);
@@ -353,7 +389,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var alert = page.Find("[role=alert]");
         Assert.Contains("Retry", alert.TextContent);
         page.Find("[role=alert] button").Click();
-        Assert.Contains("Sam", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        Assert.Equal("Sam", Assert.Single(page.FindAll(".member-card h2")).TextContent);
         Assert.Empty(page.FindAll("[role=alert]"));
     }
 
@@ -374,7 +410,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         slow.SetResult(members);
         await earlier;
 
-        Assert.Contains("Taylor", Assert.Single(page.FindComponents<MemberCard>()).Markup);
+        Assert.Equal("Taylor", Assert.Single(page.FindAll(".member-card h2")).TextContent);
         Assert.Empty(page.FindAll("[role=alert]"));
     }
 

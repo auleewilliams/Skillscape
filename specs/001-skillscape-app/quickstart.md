@@ -110,7 +110,10 @@ scratch="$(mktemp -d)" &&
    to see the no-results state.
 3. Select **Clear filters**. Choose **Payroll** from **All skills**.
    Both Caseys appear with the payroll manager first.
-4. Clear the filters. Keep the host running for the profile walkthroughs
+4. Clear the filters and type `ERP`. Both Payroll holders appear with the
+   application match highlighted. Replace it with `Operations` to find the
+   analyst by department, then `engineer` to find two people by role.
+5. Clear the filters. Keep the host running for the profile walkthroughs
    or stop it with Ctrl+C.
 
 ## Find who knows a skill
@@ -118,7 +121,7 @@ scratch="$(mktemp -d)" &&
 Use the [sample directory](#try-the-sample-directory) to check
 [Milestone 06](https://github.com/auleewilliams/Skillscape/milestone/7).
 
-1. Type `sq` in **Search by name or skill**. Choose **SQL** with Enter
+1. Type `sq` in the directory search box. Choose **SQL** with Enter
    or click the suggestion. The skill moves into the selector and the
    search field clears.
 2. Check the highlighted SQL levels in order. Zoë Example is Expert,
@@ -253,7 +256,8 @@ dotnet run --file specs/001-skillscape-app/examples/DirectoryProfile.cs --config
 
 The example creates and removes its own temporary SQLite file with 500
 synthetic members and 20 skills per member. It exercises the directory,
-name search, category filter and exact skill search with the UI page size.
+name and application searches, category filter and exact skill search with
+the UI page size.
 It checks the result counts and exits unsuccessfully if a SQLite read takes
 50 ms or more. The first call and repeat times include EF and application
 work. See the [MVP validation measurements](checklists/milestone-08.md#sqlite-profiling)

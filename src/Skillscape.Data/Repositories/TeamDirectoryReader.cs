@@ -38,9 +38,12 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
         await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         await db.Database.OpenConnectionAsync(cancellationToken);
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        // SQLite lower() folds only ASCII. Application names keep their original spelling.
+        connection.CreateFunction<string?, string?, bool>(nameof(DirectoryQuery.ContainsText),
+            DirectoryQuery.ContainsText, isDeterministic: true);
         // SQLite's default transaction reserves the writer slot even for a SELECT.
         // Only the provider's deferred overload lets the first read establish the snapshot.
-        var connection = (SqliteConnection)db.Database.GetDbConnection();
         await using var snapshot = connection.BeginTransaction(deferred: true);
         await using var transaction = await db.Database.UseTransactionAsync(snapshot, cancellationToken);
         var result = await ReadPageAsync(db, query, cancellationToken);
@@ -51,11 +54,12 @@ public sealed class TeamDirectoryReader(IDbContextFactory<AppDbContext> contexts
     private static async Task<DirectoryResult> ReadPageAsync(
         AppDbContext db, DirectoryQuery query, CancellationToken cancellationToken)
     {
+        var matches = db.Skills.Where(query.MatchesSearch).Select(skill => skill.Id);
         var candidates = query.SelectedSkill is null
-            ? await db.TeamMembers.Select(query.Candidate).ToListAsync(cancellationToken)
+            ? await db.TeamMembers.Select(query.Candidate(matches)).ToListAsync(cancellationToken)
             : await db.TeamMemberSkills.Where(query.MatchesSkill)
                 .OrderByDescending(link => link.Proficiency)
-                .Select(query.SkillCandidate).ToListAsync(cancellationToken);
+                .Select(query.SkillCandidate(matches)).ToListAsync(cancellationToken);
         // An exact search only reads holders. Distinguish no matches from an empty team.
         var activeCount = query.SelectedSkill is null ? candidates.Count : await db.TeamMembers.CountAsync(cancellationToken);
         var skills = await ActiveSkillNames(db).ToListAsync(cancellationToken);
