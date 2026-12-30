@@ -19,7 +19,7 @@ A manager or team member opens the application and sees a searchable directory o
 **Acceptance Scenarios**:
 
 1. **Given** I open the application, **When** I view the team directory, **Then** I see a list of all team members each showing their name and associated skills grouped by category
-2. **Given** I am viewing the team directory, **When** I search for a skill name (e.g., "Excel" or "Azure"), **Then** only team members with that skill are shown
+2. **Given** I am viewing the team directory, **When** I select an exact skill (e.g., "Excel" or "Azure"), **Then** only team members with that skill are shown
 3. **Given** I am viewing the team directory, **When** I filter by category (e.g., "Technical" or "Domain Knowledge"), **Then** only skills and members matching that category are displayed
 4. **Given** no team members have been added yet, **When** I open the application, **Then** I see an empty state message guiding me to add team members
 5. **Given** I enter part of a member's name, **When** the directory updates, **Then** matching is case-insensitive and the active skill and category filters still apply
@@ -72,9 +72,9 @@ A manager needs to find out who on the team has knowledge of a particular applic
 
 **Acceptance Scenarios**:
 
-1. **Given** multiple team members share a skill, **When** I search for that skill, **Then** all matching team members are listed with their respective proficiency levels
-2. **Given** no team member has a searched skill, **When** I search for it, **Then** I see a clear "no results" message
-3. **Given** I search for a skill, **When** results are returned, **Then** they are ordered by proficiency level (highest first)
+1. **Given** multiple team members share a skill, **When** I select that skill, **Then** all matching team members are listed with their respective proficiency levels
+2. **Given** I have selected a skill, **When** no active holder matches my filters, **Then** I see a clear "no results" message
+3. **Given** I select a skill, **When** results are returned, **Then** they are ordered by proficiency level (highest first)
 4. **Given** I see a skill on a directory card or full profile, **When** I select it, **Then** I see everyone with that exact skill, starting on the first page without the previous filters
 5. **Given** I have selected a skill, **When** I choose a proficiency level, **Then** I see only holders at that level and can see the count at each level across all pages with the other filters applied
 

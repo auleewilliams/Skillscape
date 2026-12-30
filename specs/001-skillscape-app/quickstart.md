@@ -88,6 +88,30 @@ directly, without a proxy or tunnel. HTTP redirects when a secure port
 is available and returns 403 otherwise. An environment name such as
 `Production` does not enable remote access.
 
+## Try directory discovery
+
+Use the ten synthetic Development profiles. To keep an existing database
+untouched, stop the host and run this from the repository root in a POSIX
+shell. Each run uses a new temporary directory.
+
+```sh
+scratch="$(mktemp -d)" &&
+  ConnectionStrings__DefaultConnection="Data Source=$scratch/skillscape.db" \
+  dotnet run --project src/Skillscape.Web
+```
+
+1. Open [the directory](https://localhost:7206) and type `ERP`. Look for
+   the highlighted **ERP** under Payroll on Casey's and Morgan's cards.
+   Try `Finance` for their department or `engineer` for three roles.
+2. Type `ERP` again. Select **SQL** on Casey's card. The previous text
+   clears and all three SQL holders appear, with Drew first.
+3. Select **Expert**. Only Drew remains, and the counts still show one
+   person at each level. Open Drew's profile and select **Python** to see
+   Drew, Ellis and Riley across all levels.
+
+Use **Back to directory** on a profile to keep your existing filters and
+page instead of starting a new skill search. Stop the host with Ctrl+C.
+
 ## Try the sample directory
 
 Stop any running host first. From the repository root, run these commands

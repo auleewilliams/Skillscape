@@ -67,7 +67,7 @@ using their role, department and unique profile link.
 - Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial matches.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
 - With an exact skill selected, identify it in the result summary and emphasize its proficiency on each card. Further text and category filters narrow those results.
-- Offer **All levels**, **Expert**, **Intermediate** and **Beginner** for an exact skill. Count active holders of that skill at each level across all pages, applying the text and category filters first. Changing the level resets the page. Changing or clearing the skill resets the level. Keep the selection through a refresh or profile round trip, including when the count drops to zero.
+- Offer **All levels**, **Expert**, **Intermediate** and **Beginner** for an exact skill. Count active holders of that skill at each level across all pages, applying the text and category filters first. Changing the level resets the page. Changing or clearing the skill resets the level. Keep the selection through live updates and profile round trips in the same circuit, including when the count drops to zero.
 - If the catalog includes a skill called "All skills", label the reset option "All skills (no filter)" and keep the skill's original spelling.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
@@ -152,7 +152,7 @@ Read-only view of a single team member's full skill profile.
 
 **Navigation:**
 - → `/member/{id}/edit` (Edit Profile button)
-- → `/` (back link / breadcrumb)
+- → `/` (back link with existing filters or a new search from a skill)
 
 **Empty / Error States:**
 | Condition | Display |

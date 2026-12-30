@@ -237,6 +237,10 @@ corresponding tests before each change.
 - [x] T066 [US3, US4] Start a fresh exact skill search from a `SkillChip` on `TeamDirectory` or `MemberProfile`. Test keyboard-accessible controls, navigation and filter replacement.
 - [x] T067 [US4] Count exact skill holders by proficiency before paging in `DirectoryQuery` and add a level filter to `TeamDirectory`. Test combined filters, paging, refresh and clearing in Core, SQLite and bUnit.
 
+**Local checkpoint** — See the [walkthrough](quickstart.md#try-directory-discovery)
+and [verification results](plan.md#directory-discovery-t065t067). Hosted CI
+and author review remain required before merge.
+
 ---
 
 ## Dependencies & Execution Order
