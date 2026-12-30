@@ -63,16 +63,18 @@ using their role, department and unique profile link.
 - Distinct skill names held by active members for the skill selector
 
 **Key Interactions:**
-- Search names or skills using a case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace.
-- Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial name and skill matches.
+- Search names, roles, departments, skills and business applications using a literal case-insensitive substring after a 300 ms pause. Ignore surrounding whitespace. Highlight matches on each card. Rank skill and application matches by the best matching proficiency ahead of people matching only by their details.
+- Offer up to ten active skill names starting with the search text. Choosing a suggestion moves the skill into the exact skill selector and clears the text field. Typing alone keeps partial matches.
 - Select one exact skill or all skills. Rank skill matches by proficiency, Expert first, then by member name. Free-text name matches remain available when searching without a selected skill.
 - With an exact skill selected, identify it in the result summary and emphasize its proficiency on each card. Further text and category filters narrow those results.
+- Offer **All levels**, **Expert**, **Intermediate** and **Beginner** for an exact skill. Count active holders of that skill at each level across all pages, applying the text and category filters first. Changing the level resets the page. Changing or clearing the skill resets the level. Keep the selection through a refresh or profile round trip, including when the count drops to zero.
 - If the catalog includes a skill called "All skills", label the reset option "All skills (no filter)" and keep the skill's original spelling.
 - Select Technical, Domain Knowledge or all categories. A selected category limits both the members and the skills shown on their cards. Combine the controls by intersection.
 - Group skills by category and label their proficiency. Show up to three skills per category on compact cards, with the selected skill and text matches first. Expand long lists in place to see every skill in the selected categories.
 - Page through 12 members at a time. Announce the new page and move focus to the results when paging. Changing filters returns to the first page without taking focus from the controls.
 - Refresh open directories after a profile save or archive, keeping the viewer's filters and page when available.
-- Click a team member card/row — navigates to `/member/{id}`
+- Select a skill on a card to start a fresh exact search across all active members. Clear the previous text, category and proficiency and return to page one. Make the action keyboard accessible and move focus to the updated results.
+- Open the rest of the card to navigate to `/member/{id}`. The expand control stays independent.
 - "Add Team Member" button — navigates to `/member/new`
 
 **Navigation:**
@@ -143,7 +145,8 @@ Read-only view of a single team member's full skill profile.
 - Show Technical followed by Domain Knowledge. Omit empty categories.
   List all skills alphabetically within each section, with the original
   display name, optional business application and proficiency on each
-  read-only chip.
+  chip. Selecting a chip opens the directory with a fresh exact skill search
+  just as on a directory card. It never changes the assignment.
 - Refresh the open profile after a save or archive for this member on the same host.
 - Back link — return to the directory with its filters and page in the same circuit.
 

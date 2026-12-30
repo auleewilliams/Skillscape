@@ -227,6 +227,18 @@ Hosted CI and author review remain required before merge. The
 
 ---
 
+## Phase 8: Directory discovery
+
+Follow the [discovery plan](plan.md#directory-discovery-t065t067) and
+[route contract](contracts/ui-routes.md#get-) after T064. Write the
+corresponding tests before each change.
+
+- [ ] T065 [US1] Extend `DirectoryQuery` and SQLite reads to match roles, departments and business applications. Highlight the matching card text in `MemberCard` and `SkillChip`. Cover ranking, filters and archive visibility in Core, SQLite and bUnit.
+- [ ] T066 [US3, US4] Start a fresh exact skill search from a `SkillChip` on `TeamDirectory` or `MemberProfile`. Test keyboard-accessible controls, navigation and filter replacement.
+- [ ] T067 [US4] Count exact skill holders by proficiency before paging in `DirectoryQuery` and add a level filter to `TeamDirectory`. Test combined filters, paging, refresh and clearing in Core, SQLite and bUnit.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -238,6 +250,7 @@ Hosted CI and author review remain required before merge. The
 - **US3 (Phase 5)**: Depends on Phase 2 — benefits from US2 having created profile data but independently testable with seeded data
 - **US4 (Phase 6)**: Depends on Phase 2 — uses `SkillService` introduced in US2; start after T037
 - **Polish (Phase 7)**: Depends on all desired user stories being complete
+- **Directory discovery (Phase 8)**: Builds on the verified MVP and its exact skill search
 
 ### Within Each User Story
 
@@ -329,4 +342,5 @@ Stories integrate cleanly since US3 (profile) is a read-only companion to US2's 
 | 5 — US3 Profile | P3 | T046–T050 | T046–T047, T049 |
 | 6 — US4 Skill Search | P4 | T051–T055 | T051–T053 |
 | 7 — Polish | — | T056–T064 | T057, T060–T063 |
-| **Total** | | **64 tasks** | **28 parallelisable** |
+| 8 — Directory discovery | P1, P3, P4 | T065–T067 | — |
+| **Total** | | **67 tasks** | **28 parallelisable** |

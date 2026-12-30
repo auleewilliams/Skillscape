@@ -207,6 +207,27 @@ implementation and recorded its initial checks. The
   SQLite file with 500 members and 10,000 assignments. Separate first-use
   costs from repeated timings. Verify the quickstart from a fresh checkout.
 
+## Directory discovery (T065–T067)
+
+Branch `t3/ux-improvements-pr` extends [US1 and US4](spec.md#user-scenarios--testing-mandatory)
+under [FR-006 and FR-012](spec.md#functional-requirements). Follow the
+[directory contract](contracts/ui-routes.md#get-) and the
+[Constitution Check](#constitution-check). Keep synthetic data on local HTTPS.
+
+- Match roles and departments alongside names in Core. Score an application
+  match like a skill match in the selected category. Use the same Unicode
+  comparison for application names in memory and in SQLite. Highlight literal
+  matches on cards and keep relevant skills visible before expansion.
+- Use the shared skill chip on cards and profiles to start an exact search.
+  Keep search state in the viewer's circuit and leave ordinary profile links,
+  the back link and form controls independent of this action.
+- Count proficiency levels on the filtered set of exact skill holders before
+  narrowing to one level and paging. Reuse the existing candidate projection
+  and SQLite snapshot. Load assignments only for the resulting page.
+
+Verify each change with failing tests first, then run the full suite, coverage,
+keyboard and layout checks and the [SQLite profiler](quickstart.md#profile-the-directory).
+
 ## Project Structure
 
 ### Documentation (this feature)

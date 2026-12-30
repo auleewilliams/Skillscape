@@ -24,6 +24,7 @@ A manager or team member opens the application and sees a searchable directory o
 4. **Given** no team members have been added yet, **When** I open the application, **Then** I see an empty state message guiding me to add team members
 5. **Given** I enter part of a member's name, **When** the directory updates, **Then** matching is case-insensitive and the active skill and category filters still apply
 6. **Given** no active members match, **When** the directory updates, **Then** I can see and clear my criteria without losing them on a retry
+7. **Given** I know a role, department or business application, **When** I type part of it, **Then** I see matching active members with the matching text highlighted, subject to the current filters
 
 ---
 
@@ -74,6 +75,8 @@ A manager needs to find out who on the team has knowledge of a particular applic
 1. **Given** multiple team members share a skill, **When** I search for that skill, **Then** all matching team members are listed with their respective proficiency levels
 2. **Given** no team member has a searched skill, **When** I search for it, **Then** I see a clear "no results" message
 3. **Given** I search for a skill, **When** results are returned, **Then** they are ordered by proficiency level (highest first)
+4. **Given** I see a skill on a directory card or full profile, **When** I select it, **Then** I see everyone with that exact skill, starting on the first page without the previous filters
+5. **Given** I have selected a skill, **When** I choose a proficiency level, **Then** I see only holders at that level and can see the count at each level across all pages with the other filters applied
 
 ---
 
@@ -94,13 +97,13 @@ A manager needs to find out who on the team has knowledge of a particular applic
 - **FR-003**: System MUST allow each team member to add, edit, and remove skills on their own profile
 - **FR-004**: System MUST support categorisation of skills as either "Technical" or "Domain Knowledge"
 - **FR-005**: System MUST allow a proficiency level (Beginner, Intermediate, Expert) to be assigned to each skill
-- **FR-006**: System MUST allow users to search the directory by skill name or team member name
+- **FR-006**: System MUST allow users to search the directory by name, role, department, skill or associated business application
 - **FR-007**: System MUST allow users to filter the directory by skill category
 - **FR-008**: System MUST display an individual profile page for each team member showing all their skills with proficiency and category
 - **FR-009**: System MUST prevent a team member from adding a duplicate skill to their own profile
 - **FR-010**: System MUST handle skill name matching case-insensitively to avoid duplicate skill entries across the system
 - **FR-011**: System MUST provide autocomplete suggestions when entering a skill name, drawn from skills already used by other team members
-- **FR-012**: System MUST support a skill search that returns all team members who hold that skill, ordered by proficiency level
+- **FR-012**: System MUST support exact skill search from the directory and member profiles, rank active holders by proficiency and let users filter by level with counts for each level
 - **FR-013**: System MUST allow skills to be associated with business applications (e.g., "SAP", "Salesforce") as a sub-type of Domain Knowledge
 - **FR-014**: System MUST support archiving a team member — hiding them from the active directory while retaining their data
 - **FR-015**: Skills are self-declared only; there is no endorsement or peer-verification mechanism
