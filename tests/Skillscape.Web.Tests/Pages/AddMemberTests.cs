@@ -157,6 +157,40 @@ public sealed class AddMemberTests : ProfileFormTestContext
         Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>Show the shared details and wait for a second Save before accepting them.</summary>
+    [Fact]
+    public async Task Different_details_for_a_shared_skill_are_explained_before_saving()
+    {
+        var payroll = new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP");
+        Skills = [payroll];
+        var page = Render<AddMember>();
+        await EnterAsync(page, "Name", "Casey");
+        await EnterAsync(page, "Skill name", " payROLL ");
+        var level = page.FindComponent<MudSelect<Proficiency>>();
+        await page.InvokeAsync(() => level.Instance.ValueChanged.InvokeAsync(Proficiency.Expert));
+        await ClickAsync(page, "Add another skill");
+        await EnterAsync(page.FindComponents<SkillEntryRow>()[1], "Skill name", "Rust");
+        await ClickAsync(page, "Save");
+
+        Assert.Null(Saved);
+        var alert = page.Find("[role=alert]");
+        Assert.Contains("save again", alert.TextContent);
+        // The added row took focus first.
+        JSInterop.VerifyFocusAsyncInvoke(2)[^1].Arguments[0].ShouldBeElementReferenceTo(alert.ParentElement!);
+        var rows = page.FindComponents<SkillEntryRow>();
+        Assert.Contains("Payroll", rows[0].Find(".skill-chip").TextContent);
+        Assert.Contains("already in the shared skill list as Domain Knowledge for Example ERP", rows[0].Find(".field-note").TextContent);
+        Assert.Empty(rows[1].FindAll(".field-note, .skill-chip"));
+        Assert.Equal("Casey", page.Find("input[aria-label='Name']").GetAttribute("value"));
+
+        await ClickAsync(page, "Save");
+        Assert.NotNull(Saved);
+        var assigned = Saved.Skills.Single(link => link.SkillId == payroll.Id);
+        Assert.Equal(Proficiency.Expert, assigned.Proficiency);
+        Assert.Equal(2, Saved.Skills.Count);
+        Assert.EndsWith($"/member/{Saved.Id}", Navigation.Uri);
+    }
+
     /// <summary>Duplicate names are allowed. A duplicate skill in the same form must be fixed.</summary>
     [Fact]
     public async Task Duplicate_member_name_is_informational_but_duplicate_skill_blocks_save()

@@ -35,6 +35,10 @@
                       Immediate MaxLength="@ProfileText.MaxLength" Class="business-application" Disabled="Disabled"
                       Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="Draft.BusinessApplication" />
     }
+    @if (Draft.Notice is not null)
+    {
+        <p class="field-note skill-notice">@Draft.Notice</p>
+    }
 </div>
 
 @code {

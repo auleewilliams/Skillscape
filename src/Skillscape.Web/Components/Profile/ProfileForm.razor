@@ -271,6 +271,16 @@
         {
             WarnDuplicate();
         }
+        catch (SkillDetailsConflictException conflict)
+        {
+            foreach (var skill in conflict.Skills)
+            {
+                // A keystroke already on its way when the save started can still change a row's name.
+                _rows.Find(row => !string.IsNullOrWhiteSpace(row.Name) && Skill.NormalizeName(row.Name) == skill.Name)
+                    ?.ReviewSharedDetails(skill);
+            }
+            ShowError("Nothing has been saved yet. Some of your skills are already shared with different details. Review them below, then save again.");
+        }
         catch (MemberNotFoundException)
         {
             Snackbar.Add("Member not found", Severity.Warning, options => options.CloseAfterNavigation = false);

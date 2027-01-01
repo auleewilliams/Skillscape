@@ -59,6 +59,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         => GetMemberProfileAsync(memberId, cancellationToken);
 
     /// <summary>Creates a member with all initial assignments or saves nothing if any row is invalid.</summary>
+    /// <exception cref="SkillDetailsConflictException">A shared skill has different details from the submitted row.</exception>
     public Task<TeamMember> AddMemberAsync(string name, string? role = null, string? department = null,
         IReadOnlyList<SkillInput>? skills = null, CancellationToken cancellationToken = default)
     {
@@ -67,12 +68,14 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         var entries = ValidateSkills(skills ?? []);
         return profiles.SaveAsync(new ProfileChange(null, entries.Keys, (_, catalog) =>
         {
+            EnsureSharedDetails(entries, catalog);
             ApplySkills(member, entries, catalog);
             return member;
         }), cancellationToken);
     }
 
     /// <summary>Saves a complete form only if the member is still active and has not changed since loading.</summary>
+    /// <exception cref="SkillDetailsConflictException">A shared skill has different details from the submitted row.</exception>
     public async Task<TeamMember> UpdateMemberAsync(Guid memberId, DateTimeOffset expectedUpdatedAt, string name,
         string? role, string? department, IReadOnlyList<SkillInput> skills, CancellationToken cancellationToken = default)
     {
@@ -89,6 +92,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         var entries = ValidateSkills(skills);
         return await ChangeAsync(memberId, entries.Keys, (member, catalog) =>
         {
+            EnsureSharedDetails(entries, catalog);
             member.UpdateDetails(name, role, department);
             ApplySkills(member, entries, catalog);
         }, cancellationToken, expectedUpdatedAt);
@@ -103,6 +107,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
 
     /// <summary>Assigns one skill without changing any existing assignment.</summary>
     /// <exception cref="DuplicateSkillException">The member already has the requested skill.</exception>
+    /// <exception cref="SkillDetailsConflictException">The shared skill has different details from the input.</exception>
     public Task<TeamMember> AddSkillAsync(Guid memberId, SkillInput skill, CancellationToken cancellationToken = default)
     {
         var entries = ValidateSkills([skill]);
@@ -118,6 +123,7 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
                 throw new InvalidOperationException("Remove a skill before adding another.");
             }
 
+            EnsureSharedDetails(entries, catalog);
             var (candidate, proficiency) = entries.Values.Single();
             member.AssignSkill(catalog.GetValueOrDefault(candidate.Name, candidate), proficiency);
         }, cancellationToken);
@@ -186,6 +192,20 @@ public sealed class TeamMemberService(ITeamDirectoryReader reader, IMemberProfil
         }
 
         return entries;
+    }
+
+    // Check under the write lock and before changing the member, so a conflict never leaves a partial edit.
+    private static void EnsureSharedDetails(IReadOnlyDictionary<string, (Skill Skill, Proficiency Proficiency)> entries,
+        IReadOnlyDictionary<string, Skill> catalog)
+    {
+        var conflicts = entries.Values.Select(entry => entry.Skill)
+            .Where(proposed => catalog.TryGetValue(proposed.Name, out var shared) && !shared.HasSameDetails(proposed))
+            .Select(proposed => catalog[proposed.Name])
+            .ToArray();
+        if (conflicts.Length > 0)
+        {
+            throw new SkillDetailsConflictException(conflicts);
+        }
     }
 
     private static void ApplySkills(TeamMember member, IReadOnlyDictionary<string, (Skill Skill, Proficiency Proficiency)> entries,

@@ -29,6 +29,15 @@ public sealed class ProfileChange
 /// <summary>The same normalized skill was assigned twice to one member.</summary>
 public sealed class DuplicateSkillException() : InvalidOperationException("You've already added this skill");
 
+/// <summary>The form proposes a different category or business application for skills the team already shares.</summary>
+/// <param name="skills">Catalog entries whose details differ from the submitted rows.</param>
+public sealed class SkillDetailsConflictException(IReadOnlyList<Skill> skills)
+    : InvalidOperationException("A skill with this name already exists with different details.")
+{
+    /// <summary>The shared details to review before saving again.</summary>
+    public IReadOnlyList<Skill> Skills { get; } = skills;
+}
+
 /// <summary>The requested member no longer exists or has been archived.</summary>
 public sealed class MemberNotFoundException() : InvalidOperationException("Member not found");
 

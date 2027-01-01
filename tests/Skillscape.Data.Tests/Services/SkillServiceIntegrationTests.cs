@@ -166,9 +166,10 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
     {
         var first = await _skills.FindOrCreateAsync(" Équipe ", SkillCategory.DomainKnowledge, "Example ERP");
         var other = await _skills.FindOrCreateAsync("éQUIPE", SkillCategory.Technical);
-        var member = await _members.AddMemberAsync(" Casey ", " Analyst ", skills: [Sql with { DisplayName = "  ÉQUIPE " }]);
+        var input = new SkillInput("  ÉQUIPE ", SkillCategory.DomainKnowledge, Proficiency.Beginner, "example erp");
+        var member = await _members.AddMemberAsync(" Casey ", " Analyst ", skills: [input]);
         var second = await _members.AddMemberAsync("Casey");
-        await _members.AddSkillAsync(second.Id, Sql with { DisplayName = "équipe", Proficiency = Proficiency.Expert });
+        await _members.AddSkillAsync(second.Id, input with { DisplayName = "équipe", Proficiency = Proficiency.Expert });
         await Assert.ThrowsAsync<DuplicateSkillException>(() => _members.AddSkillAsync(second.Id, Sql with { DisplayName = "  Équipe " }));
 
         Assert.Equal(first.Id, other.Id);
@@ -180,6 +181,34 @@ public sealed class SkillServiceIntegrationTests : IAsyncLifetime
         var result = await _members.BrowseAsync(skillName: "Équipe");
         Assert.Equal([second.Id, member.Id], result.Members.Select(m => m.Id));
         Assert.All(result.Members, m => Assert.Equal(SkillCategory.DomainKnowledge, Assert.Single(m.Skills).Category));
+    }
+
+    /// <summary>A skill nobody holds is never suggested, so its original details must surface when someone saves.</summary>
+    [Fact]
+    public async Task Different_details_for_an_unused_skill_are_reported_without_a_partial_save()
+    {
+        var first = await _members.AddMemberAsync("Alex", skills: [Sql with { DisplayName = "Payroll" }]);
+        first = await _members.UpdateMemberAsync(first.Id, first.UpdatedAt, "Alex", null, null, []);
+        Assert.Empty(await _skills.GetAutocompleteSuggestionsAsync("payroll"));
+        var payroll = new SkillInput("PAYROLL", SkillCategory.DomainKnowledge, Proficiency.Expert, "Example ERP");
+        SkillInput[] rows = [Sql, payroll];
+
+        var conflict = await Assert.ThrowsAsync<SkillDetailsConflictException>(() => _members.AddMemberAsync("Casey", skills: rows));
+        await Assert.ThrowsAsync<SkillDetailsConflictException>(() =>
+            _members.UpdateMemberAsync(first.Id, first.UpdatedAt, "Changed", null, null, rows));
+
+        var shared = Assert.Single(conflict.Skills);
+        Assert.Equal(("Payroll", SkillCategory.Technical, null), (shared.DisplayName, shared.Category, shared.BusinessApplication));
+        await using (var db = await _factory.CreateDbContextAsync())
+        {
+            Assert.Equal(("Alex", first.UpdatedAt), await db.TeamMembers.Select(m => ValueTuple.Create(m.Name, m.UpdatedAt)).SingleAsync());
+            Assert.Equal(shared.Id, (await db.Skills.SingleAsync()).Id);
+            Assert.False(await db.TeamMemberSkills.AnyAsync());
+        }
+
+        // Accepting the shared details saves the same form.
+        var saved = await _members.AddMemberAsync("Casey", skills: [Sql, new(shared.DisplayName, shared.Category, Proficiency.Expert)]);
+        Assert.Equal(shared.Id, saved.Skills.Single(link => link.Skill.Name == "payroll").SkillId);
     }
 
     /// <summary>Use the normalized prefix literally and suggest only skills in active use.</summary>
