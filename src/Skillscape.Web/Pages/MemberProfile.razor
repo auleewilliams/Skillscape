@@ -4,6 +4,7 @@
 @inject DirectoryUpdates Updates
 @inject DirectoryState State
 @inject NavigationManager Navigation
+@inject ILogger<MemberProfile> Logger
 
 <PageTitle>Team member profile | Skillscape</PageTitle>
 <MudLink Href="/" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to directory</MudLink>
@@ -76,7 +77,7 @@ else
     /// <inheritdoc />
     protected override Task OnParametersSetAsync() => LoadAsync();
 
-    private Task LoadAsync() => _profile.LoadAsync(async token =>
+    private Task LoadAsync() => _profile.LoadAsync(Id, Logger, async token =>
     {
         // SQLite can complete synchronously. Let Blazor show progress before the first query compiles.
         await Task.Yield();

@@ -4,6 +4,7 @@
 @inject SkillService Skills
 @inject DirectoryUpdates Updates
 @inject DirectoryState State
+@inject ILogger<TeamDirectory> Logger
 
 <PageTitle>Team directory | Skillscape</PageTitle>
 
@@ -287,8 +288,9 @@ else if (_result is { } result)
         {
             // An older read can finish after a newer filter selection or navigation.
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Logger.LogError(error, "Could not load the team directory.");
             _failed = true;
         }
         finally

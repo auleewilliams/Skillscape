@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
@@ -124,8 +125,10 @@ public sealed class MemberProfileTests : ProfileFormTestContext
         Assert.DoesNotContain("Member not found", page.Markup);
         Assert.Equal("polite", page.Find("h1").GetAttribute("aria-live"));
 
-        request.SetException(new InvalidOperationException("private database details"));
+        var error = new InvalidOperationException("private database details");
+        request.SetException(error);
         page.WaitForAssertion(() => Assert.Contains("Retry", page.Find("[role=alert]").TextContent));
+        AssertLogged(LogLevel.Error, $"Could not load member {Current.Id}.", error);
         Assert.DoesNotContain("private database details", page.Markup);
         Assert.Empty(page.FindAll("a[href$='/edit']"));
         await ClickAsync(page, "Retry");
