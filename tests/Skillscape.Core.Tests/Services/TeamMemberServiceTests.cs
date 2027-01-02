@@ -355,7 +355,7 @@ public sealed class TeamMemberServiceTests
         var member = Member("Casey");
         var shared = new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP");
         var service = ForProfile(member, shared);
-        var input = new SkillInput(" payroll ", SkillCategory.Technical, Proficiency.Expert);
+        var input = new SkillInput(" payroll ", SkillCategory.DomainKnowledge, Proficiency.Expert, " example erp ");
 
         await service.AddSkillAsync(member.Id, input);
         await Assert.ThrowsAsync<DuplicateSkillException>(() => service.AddSkillAsync(member.Id,
@@ -364,6 +364,51 @@ public sealed class TeamMemberServiceTests
         var link = Assert.Single(member.Skills);
         Assert.Same(shared, link.Skill);
         Assert.Equal(Proficiency.Expert, link.Proficiency);
+    }
+
+    /// <summary>Report the shared details before changing a profile that proposed something different.</summary>
+    [Theory]
+    [InlineData(SkillCategory.Technical, null)]
+    [InlineData(SkillCategory.DomainKnowledge, null)]
+    [InlineData(SkillCategory.DomainKnowledge, "Other ERP")]
+    public async Task Different_details_for_a_shared_skill_are_reported_without_changing_the_member(SkillCategory category, string? application)
+    {
+        var shared = new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP");
+        var git = new Skill("Git", SkillCategory.Technical);
+        var member = Member("Casey", Sql);
+        var version = member.UpdatedAt;
+        var service = ForProfile(member, shared, git);
+        var input = new SkillInput(" PAYROLL ", category, Proficiency.Expert, application);
+        SkillInput[] rows = [input, new("git", SkillCategory.Technical, Proficiency.Beginner), new("New", category, Proficiency.Beginner)];
+
+        var conflicts = new[]
+        {
+            await Assert.ThrowsAsync<SkillDetailsConflictException>(() => service.AddMemberAsync("Alex", skills: rows)),
+            await Assert.ThrowsAsync<SkillDetailsConflictException>(() =>
+                service.UpdateMemberAsync(member.Id, version, "Changed", null, null, rows)),
+            await Assert.ThrowsAsync<SkillDetailsConflictException>(() => service.AddSkillAsync(member.Id, input))
+        };
+
+        Assert.All(conflicts, conflict => Assert.Same(shared, Assert.Single(conflict.Skills)));
+        Assert.Equal(("Casey", version), (member.Name, member.UpdatedAt));
+        Assert.Equal("sql", Assert.Single(member.Skills).Skill.Name);
+        Assert.Empty(shared.TeamMembers);
+    }
+
+    /// <summary>A member who already holds the skill cannot silently change its shared details either.</summary>
+    [Fact]
+    public async Task Different_details_for_an_assigned_skill_are_reported_before_saving_the_form()
+    {
+        var member = Member("Casey", Sql);
+        var skill = Assert.Single(member.Skills).Skill;
+        var version = member.UpdatedAt;
+
+        var conflict = await Assert.ThrowsAsync<SkillDetailsConflictException>(() => ForProfile(member, skill).UpdateMemberAsync(
+            member.Id, version, "Changed", null, null, [new("SQL", SkillCategory.DomainKnowledge, Proficiency.Expert)]));
+
+        Assert.Same(skill, Assert.Single(conflict.Skills));
+        Assert.Equal(("Casey", version), (member.Name, member.UpdatedAt));
+        Assert.Equal(Proficiency.Beginner, Assert.Single(member.Skills).Proficiency);
     }
 
     /// <summary>Changing one member leaves the other side of the shared catalog intact.</summary>

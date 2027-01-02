@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using MudBlazor;
 using MudBlazor.Services;
@@ -25,6 +26,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
     private const string SearchInput = "input[aria-label='Search directory']";
     private readonly Mock<ITeamDirectoryReader> _reader = new(MockBehavior.Strict);
     private readonly IRenderedComponent<MudPopoverProvider> _popovers;
+    private readonly LogRecorder _log;
 
     /// <summary>Use real MudBlazor controls and the real application service.</summary>
     public TeamDirectoryTests()
@@ -37,6 +39,7 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_reader.Object);
         Services.AddSingleton(Mock.Of<ISkillCatalog>(MockBehavior.Strict));
         Services.AddSingleton(Mock.Of<IMemberProfileStore>(MockBehavior.Strict));
+        _log = LogRecorder.Register(Services);
         JSInterop.Mode = JSRuntimeMode.Loose;
         SetRendererInfo(new RendererInfo("Server", true));
         _popovers = Render<MudPopoverProvider>();
@@ -559,11 +562,12 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         var initial = new TaskCompletionSource<TeamMember[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         TeamMember[] people = [Member("Sam", Sql), Member("Taylor", Payroll)];
         var reads = 0;
+        var error = new InvalidOperationException("private database error");
         _reader.Setup(r => r.ReadAsync(It.IsAny<DirectoryQuery>(), It.IsAny<CancellationToken>()))
             .Returns(async (DirectoryQuery query, CancellationToken _) => ++reads switch
             {
                 1 => Execute(query, await initial.Task),
-                2 => throw new InvalidOperationException("private database error"),
+                2 => throw error,
                 _ => Execute(query, people)
             });
         var page = Render<TeamDirectory>();
@@ -577,6 +581,9 @@ public sealed class TeamDirectoryTests : BunitContext, IAsyncLifetime
         Assert.DoesNotContain("private database error", page.Markup);
         var alert = page.Find("[role=alert]");
         Assert.Contains("Retry", alert.TextContent);
+        var entry = Assert.Single(_log.Entries);
+        Assert.Equal((LogLevel.Error, "Could not load the team directory."), (entry.Level, entry.Message));
+        Assert.Same(error, entry.Exception);
         page.Find("[role=alert] button").Click();
         Assert.Equal("Sam", Assert.Single(page.FindAll(".member-card h2")).TextContent);
         Assert.Empty(page.FindAll("[role=alert]"));

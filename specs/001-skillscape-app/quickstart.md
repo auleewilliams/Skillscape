@@ -204,7 +204,10 @@ On an empty database, create the first skill by typing its name.
    should remain. Edit again, remove Billing, change Payroll to **Beginner**
    and add **SQL** as **Expert**. Save, return to the directory and search
    for `Taylor Example`. Check the two new levels and the absence of Billing.
-5. Open the same editor in two tabs. Save a change in one. A save in the
+5. Edit again and add `billing` as a **Technical** skill. Saving should
+   keep the editor open and show the shared Domain Knowledge details for
+   Example billing. Remove the row and choose **Cancel**.
+6. Open the same editor in two tabs. Save a change in one. A save in the
    older tab should retain its draft and offer **Reload profile**. Copy any
    edits you want to keep before reloading. Keep the host running to try
    archiving.

@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
@@ -56,8 +57,10 @@ public sealed class EditProfileTests : ProfileFormTestContext
         var save = ClickAsync(page, "Save");
         page.WaitForAssertion(() => Assert.Contains("Saving", page.Markup));
         await page.InvokeAsync(() => remove.InvokeAsync());
-        pending.SetException(new InvalidOperationException());
+        var error = new InvalidOperationException();
+        pending.SetException(error);
         await save;
+        AssertLogged(LogLevel.Error, $"Could not save member {Current.Id}.", error);
 
         Assert.Contains("try again", page.Find("[role=alert]").TextContent);
         Assert.Equal("SQL", page.FindComponent<SkillAutocomplete>().Find("input").GetAttribute("value"));
@@ -156,8 +159,8 @@ public sealed class EditProfileTests : ProfileFormTestContext
         var dialogs = Render<MudDialogProvider>();
         var updates = new List<Guid>();
         Services.GetRequiredService<DirectoryUpdates>().ProfileSaved += updates.Add;
-        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(conflict ? new ProfileConflictException() : new InvalidOperationException("private error"));
+        Exception error = conflict ? new ProfileConflictException() : new InvalidOperationException("private error");
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>())).ThrowsAsync(error);
         var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
         await EnterAsync(page, "Name", "Unsaved");
         var prompt = ClickAsync(page, "Archive Member");
@@ -173,6 +176,15 @@ public sealed class EditProfileTests : ProfileFormTestContext
         var alert = page.Find("[role=alert]");
         Assert.Contains(conflict ? "Reload profile" : "try again", alert.TextContent);
         Assert.Equal(conflict, page.FindAll("button").Single(b => b.TextContent.Trim() == "Archive Member").HasAttribute("disabled"));
+        if (conflict)
+        {
+            // Two people editing one profile is ordinary use, not a fault.
+            Assert.Empty(Log.Entries);
+        }
+        else
+        {
+            AssertLogged(LogLevel.Error, $"Could not archive member {Current.Id}.", error);
+        }
     }
 
     /// <summary>Populate all fields, then remove, modify and add assignments with a single Save.</summary>
@@ -253,8 +265,10 @@ public sealed class EditProfileTests : ProfileFormTestContext
             .Returns(request.Task).ReturnsAsync(Current);
         var page = Render<EditProfile>(parameters => parameters.Add(p => p.Id, Current.Id));
         Assert.Contains("Loading", page.Find("[role=status]").TextContent);
-        request.SetException(new InvalidOperationException("private error"));
+        var error = new InvalidOperationException("private error");
+        request.SetException(error);
         page.WaitForAssertion(() => Assert.Contains("Retry", page.Find("[role=alert]").TextContent));
+        AssertLogged(LogLevel.Error, $"Could not load member {Current.Id}.", error);
         Assert.DoesNotContain("private error", page.Markup);
         await ClickAsync(page, "Retry");
         page.WaitForAssertion(() => Assert.Equal("Casey", page.Find("input[aria-label='Name']").GetAttribute("value")));

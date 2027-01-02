@@ -43,6 +43,7 @@ Under the [proposed access policy](checklists/requirements.md#access-policy), a 
 3. **Given** I have an existing skill on my profile, **When** I update its proficiency level, **Then** the updated level is reflected in the directory
 4. **Given** I have an existing skill on my profile, **When** I remove it, **Then** it no longer appears on my profile or in the directory
 5. **Given** I try to add a skill I have already added, **When** I submit, **Then** the system prevents the duplicate and informs me
+6. **Given** a skill already exists with a different category or business application, **When** I save it with my own details, **Then** nothing is saved until I have seen the shared details and saved again
 
 ---
 

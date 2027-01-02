@@ -25,6 +25,9 @@ public sealed class SkillDraft
     /// <summary>Current validation feedback for this row.</summary>
     public string? Error { get; set; }
 
+    /// <summary>Shared details that replaced the member's entry and still need their review.</summary>
+    public string? Notice { get; private set; }
+
     internal bool FocusRequested { get; set; }
 
     /// <summary>Use a catalog entry without changing the member's chosen proficiency.</summary>
@@ -35,6 +38,16 @@ public sealed class SkillDraft
         BusinessApplication = skill.BusinessApplication;
         IsExisting = true;
         Error = null;
+    }
+
+    /// <summary>Replace conflicting details with the shared ones and explain the change before the next save.</summary>
+    internal void ReviewSharedDetails(Skill skill)
+    {
+        Select(skill);
+        var category = skill.Category == SkillCategory.Technical ? "Technical" : "Domain Knowledge";
+        var application = skill.BusinessApplication is { } name ? $" for {name}" : null;
+        Notice = $"{skill.DisplayName} is already in the shared skill list as {category}{application}. " +
+            "Save to use these details, or remove this row and add the skill under a different name.";
     }
 
     internal SkillInput ToInput() => new(Name, Category, Proficiency, BusinessApplication);

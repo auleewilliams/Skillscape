@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.Logging;
 using Moq;
 using MudBlazor;
 using Skillscape.Core.Entities;
@@ -89,13 +90,14 @@ public sealed class AddMemberTests : ProfileFormTestContext
     [Fact]
     public async Task Failed_suggestions_preserve_typed_names()
     {
-        Catalog.Setup(c => c.FindByPrefixAsync("rust", It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("private catalog error"));
+        var error = new InvalidOperationException("private catalog error");
+        Catalog.Setup(c => c.FindByPrefixAsync("rust", It.IsAny<int>(), It.IsAny<CancellationToken>())).ThrowsAsync(error);
         var page = Render<AddMember>();
         await EnterAsync(page, "Name", "Example");
         await EnterAsync(page, "Skill name", "Rust");
         page.WaitForAssertion(() => Assert.Contains("Suggestions are unavailable", page.Markup), TimeSpan.FromSeconds(3));
         Assert.DoesNotContain("private catalog error", page.Markup);
+        AssertLogged(LogLevel.Warning, "Could not load skill suggestions.", error);
         await ClickAsync(page, "Save");
 
         Assert.NotNull(Saved);
@@ -155,6 +157,55 @@ public sealed class AddMemberTests : ProfileFormTestContext
         Assert.Null(Saved.Skills.Single(s => s.Skill.Name == "c#").Skill.BusinessApplication);
         Assert.Equal("Example ERP", Saved.Skills.Single(s => s.Skill.Name == "orders").Skill.BusinessApplication);
         Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>Show the shared details and wait for a second Save before accepting them.</summary>
+    [Fact]
+    public async Task Different_details_for_a_shared_skill_are_explained_before_saving()
+    {
+        var payroll = new Skill("Payroll", SkillCategory.DomainKnowledge, "Example ERP");
+        Skills = [payroll];
+        var page = Render<AddMember>();
+        await EnterAsync(page, "Name", "Casey");
+        await EnterAsync(page, "Skill name", " payROLL ");
+        var level = page.FindComponent<MudSelect<Proficiency>>();
+        await page.InvokeAsync(() => level.Instance.ValueChanged.InvokeAsync(Proficiency.Expert));
+        await ClickAsync(page, "Add another skill");
+        await EnterAsync(page.FindComponents<SkillEntryRow>()[1], "Skill name", "Rust");
+        await ClickAsync(page, "Save");
+
+        Assert.Null(Saved);
+        var alert = page.Find("[role=alert]");
+        Assert.Contains("save again", alert.TextContent);
+        // The added row took focus first.
+        JSInterop.VerifyFocusAsyncInvoke(2)[^1].Arguments[0].ShouldBeElementReferenceTo(alert.ParentElement!);
+        var rows = page.FindComponents<SkillEntryRow>();
+        Assert.Contains("Payroll", rows[0].Find(".skill-chip").TextContent);
+        Assert.Contains("already in the shared skill list as Domain Knowledge for Example ERP", rows[0].Find(".field-note").TextContent);
+        Assert.Empty(rows[1].FindAll(".field-note, .skill-chip"));
+        Assert.Equal("Casey", page.Find("input[aria-label='Name']").GetAttribute("value"));
+        Assert.Empty(Log.Entries);
+
+        await ClickAsync(page, "Save");
+        Assert.NotNull(Saved);
+        var assigned = Saved.Skills.Single(link => link.SkillId == payroll.Id);
+        Assert.Equal(Proficiency.Expert, assigned.Proficiency);
+        Assert.Equal(2, Saved.Skills.Count);
+        Assert.EndsWith($"/member/{Saved.Id}", Navigation.Uri);
+    }
+
+    /// <summary>The duplicate name check is optional, but an operator still needs to know it failed.</summary>
+    [Fact]
+    public async Task Failed_name_check_is_logged_without_the_name()
+    {
+        var error = new InvalidOperationException("private database details");
+        Profiles.Setup(p => p.ReadNamesAsync(It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ThrowsAsync(error);
+        var page = Render<AddMember>();
+        await EnterAsync(page, "Name", "Casey");
+        await page.InvokeAsync(() => page.Find("input[aria-label='Name']").BlurAsync(new()));
+
+        page.WaitForAssertion(() => Assert.Contains("You can still save this profile", page.Markup));
+        AssertLogged(LogLevel.Warning, "Could not check for duplicate member names.", error);
     }
 
     /// <summary>Duplicate names are allowed. A duplicate skill in the same form must be fixed.</summary>
@@ -242,8 +293,8 @@ public sealed class AddMemberTests : ProfileFormTestContext
     [Fact]
     public async Task Failed_save_preserves_details_for_retry()
     {
-        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("private database details"));
+        var error = new InvalidOperationException("private database details");
+        Profiles.Setup(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>())).ThrowsAsync(error);
         var page = Render<AddMember>();
         await EnterAsync(page, "Name", "Example");
         await EnterAsync(page, "Skill name", "Rust");
@@ -252,6 +303,7 @@ public sealed class AddMemberTests : ProfileFormTestContext
         Assert.Contains("try again", page.Find("[role=alert]").TextContent, StringComparison.OrdinalIgnoreCase);
         JSInterop.VerifyFocusAsyncInvoke().Arguments[0].ShouldBeElementReferenceTo(page.Find("[role=alert]").ParentElement!);
         Assert.DoesNotContain("private database details", page.Markup);
+        AssertLogged(LogLevel.Error, "Could not register a new member.", error);
         Assert.Equal("Example", page.Find("input[aria-label='Name']").GetAttribute("value"));
         Assert.Equal("Rust", page.FindComponent<SkillAutocomplete>().Find("input").GetAttribute("value"));
 

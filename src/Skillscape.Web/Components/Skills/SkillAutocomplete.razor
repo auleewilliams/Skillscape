@@ -1,4 +1,5 @@
 @inject SkillService Skills
+@inject ILogger<SkillAutocomplete> Logger
 
 <MudAutocomplete @ref="_input" T="string" Label="Skill name" aria-label="Skill name" aria-required="true"
                  AdornmentAriaLabel="Toggle skill suggestions"
@@ -74,8 +75,9 @@
         {
             return [];
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Logger.LogWarning(error, "Could not load skill suggestions.");
             _suggestions = [];
             _suggestionsFailed = true;
             return [];

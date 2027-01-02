@@ -49,6 +49,10 @@ public sealed class Skill
     /// <summary>Returns the invariant, trimmed lookup key for a skill name.</summary>
     public static string NormalizeName(string name) => ProfileText.Required(name).ToLowerInvariant();
 
+    /// <summary>Checks whether another entry proposes the same category and application, ignoring letter case.</summary>
+    internal bool HasSameDetails(Skill other) => Category == other.Category &&
+        string.Equals(BusinessApplication, other.BusinessApplication, StringComparison.OrdinalIgnoreCase);
+
     internal void AddAssignment(TeamMemberSkill assignment) => _teamMembers.Add(assignment);
 
     internal void RemoveAssignment(TeamMemberSkill assignment) => _teamMembers.Remove(assignment);

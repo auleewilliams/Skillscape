@@ -3,6 +3,7 @@
 @inject TeamMemberService Members
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject ILogger<EditProfile> Logger
 
 <PageTitle>Edit Profile | Skillscape</PageTitle>
 <MudLink Href="@($"/member/{Id}")" StartIcon="@Icons.Material.Outlined.ArrowBack">Back to profile</MudLink>
@@ -51,7 +52,7 @@ else
     /// <inheritdoc />
     protected override Task OnParametersSetAsync() => LoadAsync();
 
-    private Task LoadAsync() => _profile.LoadAsync(token => Members.GetMemberForEditAsync(Id, token));
+    private Task LoadAsync() => _profile.LoadAsync(Id, Logger, token => Members.GetMemberForEditAsync(Id, token));
 
     private async Task<bool> ConfirmArchiveAsync()
     {

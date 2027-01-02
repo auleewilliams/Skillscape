@@ -243,6 +243,19 @@ and author review remain required before merge.
 
 ---
 
+## Phase 9: Shared skill warnings and error logging
+
+Follow the [plan](plan.md#shared-skill-warnings-and-error-logging-t069t070).
+T068 is reserved for the private trial on `t3/private-lan-trial`. Write the
+corresponding tests before each change.
+
+- [x] T069 [US2] Reject conflicting details for a shared skill in `TeamMemberService` before saving. Show the shared details in `ProfileForm` and `SkillEntryRow` and accept them on the next Save. Cover Core, SQLite rollback and bUnit.
+- [x] T070 Log failures handled in `TeamDirectory`, `ProfileLoader`, `ProfileForm` and `SkillAutocomplete` without personal details. Test levels, messages and the expected outcomes that stay unlogged.
+
+**Local checkpoint** — Hosted CI and author review remain required before merge.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -255,6 +268,7 @@ and author review remain required before merge.
 - **US4 (Phase 6)**: Depends on Phase 2 — uses `SkillService` introduced in US2; start after T037
 - **Polish (Phase 7)**: Depends on all desired user stories being complete
 - **Directory discovery (Phase 8)**: Builds on the verified MVP and its exact skill search
+- **Shared skill warnings and error logging (Phase 9)**: Builds on the profile form and directory
 
 ### Within Each User Story
 
@@ -348,4 +362,5 @@ Stories integrate cleanly since US3 (profile) is a read-only companion to US2's 
 | 6 — US4 Skill Search | P4 | T051–T055 | T051–T053 |
 | 7 — Polish | — | T056–T064 | T057, T060–T063 |
 | 8 — Directory discovery | P1, P3, P4 | T065–T067 | — |
-| **Total** | | **67 tasks** | **28 parallelisable** |
+| 9 — Skill warnings and logging | P2 | T069–T070 | — |
+| **Total** | | **69 tasks** | **28 parallelisable** |

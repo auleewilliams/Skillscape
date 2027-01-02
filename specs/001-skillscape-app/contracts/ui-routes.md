@@ -123,6 +123,7 @@ Register a new team member. Captures name and an initial set of skills. On succe
 | Name left blank | Inline validation error on the name field |
 | Duplicate name | Inline warning: "A member with this name already exists" (non-blocking — allow save) |
 | Duplicate skill after trimming and normalizing case | Warn "You've already added this skill" and keep the form open |
+| Shared skill has a different category or business application | Save nothing. Focus the alert, show the shared details and an explanation on each affected row and keep the rest of the draft. A second Save accepts them. Ignore differences in letter case. |
 | Save fails (server error) | Focus the error alert above the form, preserve the draft and allow retry without a partial save |
 
 ---
@@ -184,7 +185,7 @@ Edit an existing team member's profile — add new skills, remove existing skill
 - Name, role and department — editable, pre-filled with current details
 - Skills input — type-ahead autocomplete; existing skills shown as removable chips; new skills can be added
 - Remove chip (×) — removes a skill from the member's profile
-- "Save" button — applies the same validation and duplicate warnings as registration and saves all changes together
+- "Save" button — applies the same validation, duplicate and shared skill warnings as registration and saves all changes together
 - "Archive Member" opens a confirmation dialog identifying the saved member.
   Cancel or Escape keeps the draft. Confirmation hides the member from the
   directory and search, retains the saved profile and skills and discards

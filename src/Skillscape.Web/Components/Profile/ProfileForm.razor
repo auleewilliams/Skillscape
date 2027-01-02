@@ -3,6 +3,7 @@
 @inject DirectoryUpdates Updates
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject ILogger<ProfileForm> Logger
 
 <MudForm Class="profile-form" aria-label="Member profile" Disabled="IsWriting">
     @if (_saveError is not null)
@@ -200,8 +201,9 @@
             }
         }
         catch (Exception) when (_lifetime.IsCancellationRequested) { }
-        catch (Exception)
+        catch (Exception error)
         {
+            Logger.LogWarning(error, "Could not check for duplicate member names.");
             if (name == _name.Trim())
             {
                 _nameNotice = "We couldn’t check for matching names. You can still save this profile.";
@@ -271,6 +273,16 @@
         {
             WarnDuplicate();
         }
+        catch (SkillDetailsConflictException conflict)
+        {
+            foreach (var skill in conflict.Skills)
+            {
+                // A keystroke already on its way when the save started can still change a row's name.
+                _rows.Find(row => !string.IsNullOrWhiteSpace(row.Name) && Skill.NormalizeName(row.Name) == skill.Name)
+                    ?.ReviewSharedDetails(skill);
+            }
+            ShowError("Nothing has been saved yet. Some of your skills are already shared with different details. Review them below, then save again.");
+        }
         catch (MemberNotFoundException)
         {
             Snackbar.Add("Member not found", Severity.Warning, options => options.CloseAfterNavigation = false);
@@ -281,8 +293,9 @@
             _conflict = true;
             ShowError("This profile changed while you were editing. Copy your changes, reload the profile and apply them again.");
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            LogFailure(operation, error);
             ShowError(operation == Submission.Archiving
                 ? "We couldn’t archive this member. Your changes are still here. Please try again."
                 : "We couldn’t save this profile. Your changes are still here. Please try again.");
@@ -309,6 +322,23 @@
         else
         {
             Navigation.NavigateTo($"/member/{saved.Id}");
+        }
+    }
+
+    // Identify members by ID only. Names, roles and skills are personal data.
+    private void LogFailure(Submission operation, Exception error)
+    {
+        if (Member is null)
+        {
+            Logger.LogError(error, "Could not register a new member.");
+        }
+        else if (operation == Submission.Archiving)
+        {
+            Logger.LogError(error, "Could not archive member {MemberId}.", Member.Id);
+        }
+        else
+        {
+            Logger.LogError(error, "Could not save member {MemberId}.", Member.Id);
         }
     }
 

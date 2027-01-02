@@ -244,6 +244,34 @@ the three changes. Keyboard and layout checks ran in Chromium, Firefox and
 WebKit. Two Chromium tabs verified live counts after edits and archiving.
 Manual screen reader testing remains open. Full WCAG conformance is unverified.
 
+## Shared skill warnings and error logging (T069–T070)
+
+Branch `t3/skill-warning-and-logging` extends [US2](spec.md#user-story-2---self-manage-my-skills-profile-priority-p2)
+under [FR-010, FR-011 and FR-013](spec.md#functional-requirements). Follow the
+[registration contract](contracts/ui-routes.md#get-membernew) and the
+[Constitution Check](#constitution-check). Keep synthetic data on local HTTPS.
+
+- The first member to enter a skill fixes its details for everyone.
+  Suggestions omit skills without active holders, so a later entry could
+  silently take on an unexpected category or application. Compare the
+  submitted rows with the catalog in Core, inside the existing write
+  transaction and before changing the member. Report every conflicting
+  skill together. The form replaces those rows with the shared details and
+  waits for another Save. Correcting the catalog itself needs its own spec.
+- Log each failure that a component turns into a recoverable message, with
+  its exception. Use Error for failed loads, saves and archives and Warning
+  for optional checks. Identify members by ID only. Leave out names, search
+  text and skills. Validation, stale edits and cancelled reads are ordinary
+  outcomes and aren't logged. Log storage and retention remain part of
+  [deployment planning](https://github.com/auleewilliams/Skillscape/issues/81).
+
+**Local verification, 2027-01-01.** Each change began with failing tests.
+The Release build, formatting and all 252 tests passed. Core covered 311
+of 312 lines. EF found no pending model changes. A Chromium run against a
+disposable database covered the warning, the second Save, a 420 px layout
+and the log entry for a failed directory read. Manual screen reader testing
+remains open.
+
 ## Project Structure
 
 ### Documentation (this feature)

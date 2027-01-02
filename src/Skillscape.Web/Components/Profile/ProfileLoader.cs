@@ -12,7 +12,7 @@ internal sealed class ProfileLoader : IDisposable
     internal bool Failed { get; private set; }
     internal bool NotFound => !Loading && !Failed && Member is null;
 
-    internal async Task LoadAsync(Func<CancellationToken, Task<TeamMember?>> read)
+    internal async Task LoadAsync(Guid memberId, ILogger logger, Func<CancellationToken, Task<TeamMember?>> read)
     {
         _pending?.Cancel();
         using var request = new CancellationTokenSource();
@@ -31,8 +31,9 @@ internal sealed class ProfileLoader : IDisposable
         {
             // A superseded read must not change the state of the current profile.
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            logger.LogError(error, "Could not load member {MemberId}.", memberId);
             Failed = true;
         }
         finally

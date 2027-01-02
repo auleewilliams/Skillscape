@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using MudBlazor;
 using MudBlazor.Services;
@@ -20,6 +21,7 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
     private protected readonly Mock<ITeamDirectoryReader> Reader = new(MockBehavior.Strict);
     private protected readonly IRenderedComponent<MudSnackbarProvider> Notifications;
     private protected readonly IRenderedComponent<MudPopoverProvider> Popovers;
+    private protected readonly LogRecorder Log;
     private protected TeamMember? Current;
     private protected TeamMember? Saved;
     private protected TeamMember[] Directory = [];
@@ -46,6 +48,7 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
         Services.AddSingleton(Reader.Object);
         Services.AddScoped<TeamMemberService>();
         Services.AddScoped<SkillService>();
+        Log = LogRecorder.Register(Services);
         JSInterop.Mode = JSRuntimeMode.Loose;
         SetRendererInfo(new RendererInfo("Server", true));
         Popovers = Render<MudPopoverProvider>();
@@ -60,6 +63,14 @@ public abstract class ProfileFormTestContext : BunitContext, IAsyncLifetime
 
     private protected static Task EnterAsync(IRenderedComponent<IComponent> page, string label, string text)
         => page.InvokeAsync(() => page.Find($"input[aria-label='{label}']").InputAsync(new ChangeEventArgs { Value = text }));
+
+    /// <summary>Expect one entry with the original exception and none of the personal details in the form.</summary>
+    private protected void AssertLogged(LogLevel level, string message, Exception expected)
+    {
+        var entry = Assert.Single(Log.Entries);
+        Assert.Equal((level, message), (entry.Level, entry.Message));
+        Assert.Same(expected, entry.Exception);
+    }
 
     private protected void AssertNoSave()
         => Profiles.Verify(p => p.SaveAsync(It.IsAny<ProfileChange>(), It.IsAny<CancellationToken>()), Times.Never);
